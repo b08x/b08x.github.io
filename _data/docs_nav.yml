@@ -1,32 +1,6 @@
 # Sidebar definitions for the _docs collection, keyed by `doc_set` in each
 # page's frontmatter. One key per documented project.
 
-gitagent-workbench:
-  title: GitAgent Workbench
-  subtitle: alpha
-  project_url: /gitagent-workbench/
-  edit_base: "https://github.com/b08x/gitagent-workbench/edit/main/"
-  description: "Visual development environment for building production-ready AI agents: a guided wizard for identity, capabilities, models, compliance, and deployment structure that exports a complete agent package."
-
-  groups:
-    - title: Guide
-      items:
-        - title: Getting started
-          url: /docs/gitagent-workbench/
-        - title: Agent design patterns
-          url: /docs/gitagent-workbench/agent-patterns/
-        - title: Custom tools
-          url: /docs/gitagent-workbench/custom-tools/
-
-    - title: Reference
-      items:
-        - title: Architecture overview
-          url: /docs/gitagent-workbench/architecture/
-        - title: API reference
-          url: /docs/gitagent-workbench/api-reference/
-        - title: Troubleshooting
-          url: /docs/gitagent-workbench/troubleshooting/
-
 sfl-engine:
   title: SFL Engine
   subtitle: research

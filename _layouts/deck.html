@@ -330,6 +330,7 @@
     }
     .fragment { opacity: 1 !important; transform: none !important; }
   }
+{% if page.pipeline_slides %}{% include pipeline-slides.css %}{% endif %}
 </style>
 </head>
 <body>
@@ -345,6 +346,9 @@
 </div>
 
 <div class="deck-stage" id="deck-stage">
+  {% if page.pipeline_slides %}
+  {{ content }}
+  {% else %}
   {% for slide in deck_slides %}
   <section class="deck-slide" data-index="{{ forloop.index0 }}">
     {% if slide.eyebrow %}<div class="eyebrow">{{ slide.eyebrow }}</div>{% endif %}
@@ -362,6 +366,7 @@
     {% if page.last_slide_title %}<h1>{{ page.last_slide_title }}</h1>{% endif %}
     <div class="deck-body">{{ content }}</div>
   </section>
+  {% endif %}
   {% endif %}
 </div>
 

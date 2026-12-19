@@ -62,13 +62,13 @@
   tags: [prompts, context-engineering, llm]
   card: true
 
-- title: "GitAgent Workbench"
-  description: "A visual development environment for AI agents — a guided wizard for identity, capabilities, models, and compliance that exports a complete, validated agent package."
-  url: "/gitagent-workbench/"
+- title: "Agent Patterns & Text Pipelines"
+  description: "A practical guide to designing LLM agent systems and processing files and text for them — 14 pipeline components across two tracks, each with a concept primer, pattern/tradeoffs, runnable Ruby demo, and agent digest."
+  url: "/agent-patterns-text-pipelines/"
   external: false
-  repo: "https://github.com/b08x/gitagent-workbench"
-  badge: "tool · web"
+  repo: "https://github.com/b08x/rb-nlp-docs"
+  badge: "guide · llm"
   badge_class: "badge-blue"
   year: "2026"
-  tags: [typescript, react, agents, ai, tool]
+  tags: [ruby, agents, rag, text-processing]
   card: true

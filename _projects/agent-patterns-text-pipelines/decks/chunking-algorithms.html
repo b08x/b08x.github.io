@@ -1,0 +1,83 @@
+---
+layout: deck
+title: "Chunking Algorithms Deep Dive"
+permalink: /agent-patterns-text-pipelines/decks/chunking-algorithms/
+back_url: /agent-patterns-text-pipelines/#slide-decks
+back_label: slide decks
+pipeline_slides: true
+---
+<section class="deck-slide cover" data-label="Algorithms / Cover" data-speaker-notes="Frame these as algorithmic tools, not a measured ranking of performance.">
+<p class="eyebrow">Chunk boundary mechanics</p>
+<h1 class="deck-title">The algorithm is<br><span class="accent">a boundary proposal.</span></h1>
+<p class="subtitle">Structure supplies constraints. Similarity, topic continuity, windows, and linguistic features help choose within them.</p>
+<div class="deck-meta">algorithm view · example thresholds are not defaults</div>
+</section>
+<section class="deck-slide" data-label="Signals and Scores" data-speaker-notes="These measures are candidate signals. They do not define a universally correct boundary.">
+<div class="deck-head"><span class="index">01</span><h2 class="deck-title">Boundary signals answer different questions</h2></div>
+<div class="deck-grid grid-2">
+<article class="panel"><span class="label">Cosine similarity</span><h3>Are neighboring spans semantically close?</h3><p>Compare adjacent sentence or segment embeddings. A local score drop can suggest a topic transition.</p><p class="detail">Sensitive to model, language, span length, and embedding granularity.</p></article>
+<article class="panel"><span class="label">Jaccard / topic overlap</span><h3>Do spans share salient terms?</h3><p>Intersection divided by union of term sets provides a sparse continuity signal.</p><p class="detail">Lexical overlap misses paraphrase and can overvalue repeated boilerplate.</p></article>
+<article class="panel"><span class="label">Exponential decay</span><h3>How much should older context count?</h3><p>Recent spans receive larger weights when comparing a candidate sentence to a sliding context window.</p></article>
+<article class="panel"><span class="label">SFL features</span><h3>Did the discourse function shift?</h3><p>Process type, participant roles, modality, and textual theme can enrich a boundary decision.</p></article>
+</div>
+<div class="slide-foot"><span>Score is evidence, not ground truth</span><span>02 / 07</span></div>
+</section>
+<section class="deck-slide" data-label="Recursive Split" data-speaker-notes="The recursive strategy attempts the most structural separator first and only descends when the budget is exceeded.">
+<div class="deck-head"><span class="index">02</span><h2 class="deck-title">Recursive splitting is the safe fallback</h2></div>
+<div class="stack">
+<div class="card-row"><span class="num">1</span><div><h3>Try the strongest boundary</h3><p>Section, paragraph, or block boundary.</p></div></div>
+<div class="card-row"><span class="num">2</span><div><h3>Check target-token budget</h3><p>Keep the whole unit when it fits the embedding/context profile.</p></div></div>
+<div class="card-row"><span class="num">3</span><div><h3>Descend to finer separators</h3><p>Line → sentence → word, using parser-aware handling where possible.</p></div></div>
+<div class="card-row"><span class="num">4</span><div><h3>Preserve source mapping</h3><p>Record child offsets, parent ID, and profile version.</p></div></div>
+</div>
+<div class="callout">Character splitting is a terminal fallback. Mark loss of native structure instead of hiding it.</div>
+<div class="slide-foot"><span>Largest intact unit that fits</span><span>03 / 07</span></div>
+</section>
+<section class="deck-slide" data-label="Sliding Window" data-speaker-notes="Explain weighted continuity and its trade-off: overlap and scoring cost grow with larger windows.">
+<div class="deck-head"><span class="index">03</span><h2 class="deck-title">A sliding window remembers, then forgets</h2></div>
+<div class="formula">weight(k) = λᵏ &nbsp; · &nbsp; 0 &lt; λ &lt; 1 &nbsp; · &nbsp; newer spans receive greater weight</div>
+<div class="deck-grid grid-2">
+<div class="panel"><h3>Mechanic</h3><p>Compare the next sentence with recent spans, apply decaying weights, and continue or start a new chunk based on a calibrated boundary rule.</p></div>
+<div class="panel"><h3>Trade-off</h3><p>Larger windows add continuity context but increase scoring work and can blur a genuine topic shift.</p></div>
+</div>
+<div class="callout info"><strong>Use as a baseline:</strong> tune window and stride together; parent-context expansion may preserve recall with less repeated text.</div>
+<div class="slide-foot"><span>Illustrative model; tune per corpus</span><span>04 / 07</span></div>
+</section>
+<section class="deck-slide" data-label="Hierarchical Clustering" data-speaker-notes="Hierarchical agglomeration is an alternative for complex structure, not the default for every ingestion job.">
+<div class="deck-head"><span class="index">04</span><h2 class="deck-title">Hierarchical grouping buys structure at a cost</h2></div>
+<div class="flow">
+<div class="flow-node"><span class="node-index">ATOMIC</span><h3>Sentences / blocks</h3><p>Parser-grounded units</p></div><span class="flow-arrow">→</span>
+<div class="flow-node"><span class="node-index">COMPARE</span><h3>Adjacent affinity</h3><p>Semantic + structural cues</p></div><span class="flow-arrow">→</span>
+<div class="flow-node"><span class="node-index">MERGE</span><h3>Build parent groups</h3><p>Respect hard boundaries</p></div><span class="flow-arrow">→</span>
+<div class="flow-node"><span class="node-index">CUT</span><h3>Budgeted children</h3><p>Keep parent lineage</p></div>
+</div>
+<div class="deck-grid grid-2">
+<div class="panel"><h3>Useful when</h3><p>Long structured documents need multi-level context or different parent and child granularities.</p></div>
+<div class="panel"><h3>Watch for</h3><p>Similarity work, memory pressure, and over-merging across headings or parser-defined hard boundaries.</p></div>
+</div>
+<div class="slide-foot"><span>Alternative profile, not universal default</span><span>05 / 07</span></div>
+</section>
+<section class="deck-slide" data-label="SFL Guided Boundaries" data-speaker-notes="SFL tags are one evidence channel; they should not override hard structure constraints.">
+<div class="deck-head"><span class="index">05</span><h2 class="deck-title">SFL adds a linguistic lens</h2></div>
+<div class="deck-grid grid-3">
+<article class="panel"><span class="label">Ideational</span><h3>What is happening?</h3><p>Process type, participants, and circumstance may reveal a change in event or topic.</p></article>
+<article class="panel"><span class="label">Interpersonal</span><h3>What stance is taken?</h3><p>Modality and speech function may distinguish assertion, question, or evaluation.</p></article>
+<article class="panel"><span class="label">Textual</span><h3>How does the text flow?</h3><p>Theme/rheme and cohesion can signal continuation or a new discourse unit.</p></article>
+</div>
+<div class="formula">candidate boundary = structural fit + semantic continuity + optional SFL evidence</div>
+<div class="callout danger"><strong>Thresholds such as cosine 0.5 or overlap 0.3 are examples in the reference material, not validated cutoffs.</strong></div>
+<div class="slide-foot"><span>Keep linguistic scoring versioned and inspectable</span><span>06 / 07</span></div>
+</section>
+<section class="deck-slide" data-label="Evaluation, Not Leaderboard" data-speaker-notes="The old algorithm comparison view displayed speed and quality bars without benchmark protocol; do not preserve them as measured results.">
+<div class="deck-head"><span class="index">06</span><h2 class="deck-title">Evaluate profiles; do not rank cartoons</h2></div>
+<div class="deck-grid grid-3">
+<div class="metric"><strong>Retrieval recall</strong><span>Relevant evidence found in top-k?</span></div>
+<div class="metric"><strong>Rank quality</strong><span>MRR or nDCG on fixed query set</span></div>
+<div class="metric"><strong>Boundary quality</strong><span>Human-labelled or task-grounded spans</span></div>
+<div class="metric"><strong>Citation accuracy</strong><span>Offsets resolve to source version?</span></div>
+<div class="metric"><strong>Token duplication</strong><span>Overlap and parent expansion cost</span></div>
+<div class="metric"><strong>Compute cost</strong><span>Parsing, embedding, and scoring work</span></div>
+</div>
+<div class="callout"><strong>Benchmark contract:</strong> same corpus, query set, model, hardware, and measurement procedure for each profile.</div>
+<div class="slide-foot"><span>Prior visual performance bars were illustrative</span><span>07 / 07</span></div>
+</section>

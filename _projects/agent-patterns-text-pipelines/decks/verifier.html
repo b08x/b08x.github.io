@@ -1,0 +1,75 @@
+---
+layout: deck
+title: "Verifier"
+permalink: /agent-patterns-text-pipelines/decks/verifier/
+back_url: /agent-patterns-text-pipelines/#slide-decks
+back_label: slide decks
+pipeline_slides: true
+---
+<section class="deck-slide cover" data-label="Verifier / Cover" data-speaker-notes="Never trust the model's memory when a source of truth exists.">
+<p class="eyebrow">Source-of-truth verification</p>
+<h1 class="deck-title">Local facts first.<br><span class="accent">Model last. Unverified is an answer.</span></h1>
+<p class="subtitle">Claims are checked against layered sources of truth, and every verdict carries its evidence and where it came from.</p>
+<div class="deck-meta">component deck · demo: examples/verifier/demo.rb</div>
+</section>
+<section class="deck-slide" data-label="Layers" data-speaker-notes="Cheapest, most authoritative first; the model is evidence, not authority.">
+<div class="deck-head"><span class="index">01</span><h2 class="deck-title">Layered lookup</h2></div>
+<div class="flow">
+<div class="flow-node"><span class="node-index">1 · LOCAL</span><h3>Fact base</h3><p>Postgres full-text over curated facts — exact, fast, auditable</p></div><span class="flow-arrow">→</span>
+<div class="flow-node"><span class="node-index">2 · CORPUS</span><h3>Retrieval index</h3><p>More coverage, with citations; recall is not certainty</p></div><span class="flow-arrow">→</span>
+<div class="flow-node"><span class="node-index">3 · MODEL</span><h3>LLM provider</h3><p>Broad but can hallucinate — never authoritative alone</p></div><span class="flow-arrow">→</span>
+<div class="flow-node"><span class="node-index">VERDICT</span><h3>supported / refuted / unverified</h3><p>explicit uncertainty</p></div>
+</div>
+<div class="slide-foot"><span>Stop at the first layer that settles the claim</span><span>02 / 07</span></div>
+</section>
+<section class="deck-slide" data-label="Verdicts" data-speaker-notes="Three verdicts, each with evidence and source attached.">
+<div class="deck-head"><span class="index">02</span><h2 class="deck-title">Every verdict carries evidence + source</h2></div>
+<div class="deck-grid grid-3">
+<article class="panel"><span class="label">supported</span><h3>Evidence agrees</h3><p>From the fact base, the corpus, or the provider — the source is recorded either way.</p></article>
+<article class="panel"><span class="label">refuted</span><h3>Evidence contradicts</h3><p>The contradicting evidence is returned, not hidden.</p></article>
+<article class="panel"><span class="label">unverified</span><h3>Nothing settles it</h3><p>Explicitly not guessed. Escalate to a human or a better source.</p></article>
+</div>
+<div class="callout info"><strong>Demo:</strong> two claims supported by local facts, one falls through to the provider which answers UNKNOWN → unverified.</div>
+<div class="slide-foot"><span>Demo summary: {:supported=>2, :unverified=>1}</span><span>03 / 07</span></div>
+</section>
+<section class="deck-slide" data-label="Why" data-speaker-notes="Hallucinated APIs, versions, and behaviours are the classic failure.">
+<div class="deck-head"><span class="index">03</span><h2 class="deck-title">Why verification exists</h2></div>
+<div class="deck-grid grid-2">
+<div class="panel"><h3>The failure</h3><p>Models confidently state API names, versions, and behaviours that don't exist. An agent that trusts its memory ships wrong code.</p></div>
+<div class="panel"><h3>The fix</h3><p>Confirm model answers against documentation or a fact base before use. Layer order encodes trust: local docs &gt; corpus &gt; model.</p></div>
+<div class="panel"><h3>What to verify</h3><p>Any claim about external systems: APIs, CLI flags, defaults, error behaviour, versions.</p></div>
+<div class="panel"><h3>What not to</h3><p>Subjective or open-ended questions — "is this good?" is not verifiable against facts.</p></div>
+</div>
+<div class="callout danger"><strong>Failure mode:</strong> treating a provider answer as authoritative — hallucinated APIs pass unchecked.</div>
+<div class="slide-foot"><span>See source-of-truth-verification.html</span><span>04 / 07</span></div>
+</section>
+<section class="deck-slide" data-label="Failure Modes" data-speaker-notes="Four ways verification fails.">
+<div class="deck-head"><span class="index">04</span><h2 class="deck-title">Failure modes</h2></div>
+<div class="deck-grid grid-2">
+<div class="panel"><h3>Model as authority</h3><p>Skipping the layers because the model "knows".</p></div>
+<div class="panel"><h3>Lexical-only matching</h3><p>Paraphrased facts miss; add vector retrieval over the fact base.</p></div>
+<div class="panel"><h3>No unverified state</h3><p>Forcing supported/refuted creates false confidence.</p></div>
+<div class="panel"><h3>Stale fact base</h3><p>Drifting local facts silently override the provider — monitor freshness.</p></div>
+</div>
+<div class="slide-foot"><span>Demo test suite covers each</span><span>05 / 07</span></div>
+</section>
+<section class="deck-slide" data-label="Composition" data-speaker-notes="Verifier composes with orchestrator (audit step) and retriever (corpus layer).">
+<div class="deck-head"><span class="index">05</span><h2 class="deck-title">Where the verifier sits</h2></div>
+<div class="flow">
+<div class="flow-node"><span class="node-index">ORCHESTRATOR</span><h3>audit step</h3><p>PASS/FAIL on the draft</p></div><span class="flow-arrow">→</span>
+<div class="flow-node"><span class="node-index">VERIFIER</span><h3>checks claims</h3><p>layered sources</p></div><span class="flow-arrow">→</span>
+<div class="flow-node"><span class="node-index">RETRIEVER</span><h3>cites sources</h3><p>corpus layer input</p></div><span class="flow-arrow">→</span>
+<div class="flow-node"><span class="node-index">LINEAGE</span><h3>records verdicts</h3><p>with run id</p></div>
+</div>
+<div class="callout"><strong>Pattern:</strong> orchestrator audits, verifier substantiates, retriever cites, lineage records.</div>
+<div class="slide-foot"><span>All four demos run in the container</span><span>06 / 07</span></div>
+</section>
+<section class="deck-slide" data-label="Try It" data-speaker-notes="Close on the runnable demo.">
+<div class="deck-head"><span class="index">06</span><h2 class="deck-title">Run the demo (container only)</h2></div>
+<div class="formula">cd examples &amp;&amp; just demo-verifier &nbsp;·&nbsp; just test-core</div>
+<div class="deck-grid grid-2">
+<div class="panel"><h3>What it shows</h3><p>A fact base loaded from data/facts.txt, three claims checked, verdicts printed with evidence and source.</p></div>
+<div class="panel"><h3>Read next</h3><p>../components/verifier.md · ../components/retriever-reranker.md · ../tracks/agent-patterns.md</p></div>
+</div>
+<div class="slide-foot"><span>Replay mode, deterministic</span><span>07 / 07</span></div>
+</section>

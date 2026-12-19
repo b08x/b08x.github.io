@@ -1,0 +1,83 @@
+---
+layout: deck
+title: "Tool / LLM Provider Interface"
+permalink: /agent-patterns-text-pipelines/decks/provider-interface/
+back_url: /agent-patterns-text-pipelines/#slide-decks
+back_label: slide decks
+pipeline_slides: true
+---
+<section class="deck-slide cover" data-label="Provider / Cover" data-speaker-notes="One narrow seam between components and models.">
+<p class="eyebrow">Provider abstraction</p>
+<h1 class="deck-title">complete · chat · embed.<br><span class="accent">Nothing else leaks through.</span></h1>
+<p class="subtitle">Every component reaches a model through one interface that hides the vendor, the tool calls, and whether the answer was recorded or live.</p>
+<div class="deck-meta">component deck · demo: examples/provider-interface/demo.rb</div>
+</section>
+<section class="deck-slide" data-label="Interface" data-speaker-notes="Three methods; components never require a vendor SDK.">
+<div class="deck-head"><span class="index">01</span><h2 class="deck-title">Three methods, two modes</h2></div>
+<div class="deck-grid grid-2">
+<article class="panel"><span class="label">complete</span><h3>prompt → text</h3><p>keyed by a fixture key: provider.complete(prompt, key: "verifier/claim-check")</p></article>
+<article class="panel"><span class="label">chat</span><h3>messages + tools → Response</h3><p>returns text and/or ToolCalls; the caller executes them via a ToolSet</p></article>
+<article class="panel"><span class="label">embed</span><h3>text → vector</h3><p>fixed dimension per model; store dim with every vector</p></article>
+<article class="panel"><span class="label">replay / live</span><h3>PROVIDER env</h3><p>replay (default): recorded fixtures, deterministic, offline. live: OpenRouter + informers, needs OPENROUTER_API_KEY; PROVIDER_RECORD=1 re-records.</p></article>
+</div>
+<div class="callout info"><strong>Why replay:</strong> tests and demos must be deterministic and offline — fixtures are a recorded cache, keyed per call site.</div>
+<div class="slide-foot"><span>Fixtures live in examples/fixtures/completions/&lt;key&gt;.{txt,json}</span><span>02 / 07</span></div>
+</section>
+<section class="deck-slide" data-label="Tool Calling" data-speaker-notes="Tools are name + schema + handler; chat returns calls the caller executes.">
+<div class="deck-head"><span class="index">02</span><h2 class="deck-title">Tool calling is part of the interface</h2></div>
+<div class="flow">
+<div class="flow-node"><span class="node-index">DEFINE</span><h3>ToolSet</h3><p>name, description, JSON schema, handler</p></div><span class="flow-arrow">→</span>
+<div class="flow-node"><span class="node-index">ASK</span><h3>chat(tools:)</h3><p>model returns ToolCall(s)</p></div><span class="flow-arrow">→</span>
+<div class="flow-node"><span class="node-index">EXECUTE</span><h3>tools.call(call)</h3><p>unknown tool → explicit error</p></div><span class="flow-arrow">→</span>
+<div class="flow-node"><span class="node-index">FEED BACK</span><h3>result as tool message</h3><p>loop until text or budget</p></div>
+</div>
+<div class="callout"><strong>Demo:</strong> a word_count tool loop answers "How many words are in intro.txt?" in two replayed steps; a step budget stops runaway loops.</div>
+<div class="slide-foot"><span>ToolCall: {id, name, arguments} · Response: {text, tool_calls}</span><span>03 / 07</span></div>
+</section>
+<section class="deck-slide" data-label="Fallback Chain" data-speaker-notes="Chain tries providers in order; only Provider::Error falls through.">
+<div class="deck-head"><span class="index">03</span><h2 class="deck-title">Chains fall over, never down</h2></div>
+<div class="deck-grid grid-2">
+<div class="panel"><h3>Fallback</h3><p>Chain.new(primary, secondary) moves to the next provider only on Provider::Error (outage, rate limit, replay miss) and logs every attempt.</p></div>
+<div class="panel"><h3>Discipline</h3><p>Programming errors (ArgumentError) propagate immediately — the chain never swallows bugs.</p></div>
+<div class="panel"><h3>Demo</h3><p>A Down provider (503) is skipped and the replay provider answers; the log shows provider#0 ok=false, provider#1 ok=true.</p></div>
+<div class="panel"><h3>Explicit misses</h3><p>Replay with no fixture raises ReplayMiss naming the expected fixture path — record with PROVIDER=live PROVIDER_RECORD=1.</p></div>
+</div>
+<div class="callout danger"><strong>Failure mode:</strong> fixture drift from live behaviour — re-record when prompts change.</div>
+<div class="slide-foot"><span>Chain log: [{op, provider, ok, error}]</span><span>04 / 07</span></div>
+</section>
+<section class="deck-slide" data-label="Consumers" data-speaker-notes="Everything model-facing goes through here.">
+<div class="deck-head"><span class="index">04</span><h2 class="deck-title">Who consumes the interface</h2></div>
+<table class="data-table">
+<thead><tr><th>Component</th><th>Uses</th></tr></thead>
+<tbody>
+<tr><td>Orchestrator</td><td>complete/chat per step; retries on Provider::Error</td></tr>
+<tr><td>Verifier</td><td>complete for the model layer of claim checks</td></tr>
+<tr><td>Retriever + Reranker</td><td>embed for vectors; complete for listwise rerank</td></tr>
+<tr><td>Embedder + store</td><td>embed / embed_many</td></tr>
+<tr><td>Router</td><td>picks which provider config answers a task</td></tr>
+<tr><td>Blueprint library / Quality gate</td><td>complete for generation and LLM-judge checks</td></tr>
+</tbody>
+</table>
+<div class="slide-foot"><span>No component requires a vendor SDK</span><span>05 / 07</span></div>
+</section>
+<section class="deck-slide" data-label="Failure Modes" data-speaker-notes="Five ways the seam fails.">
+<div class="deck-head"><span class="index">05</span><h2 class="deck-title">Failure modes</h2></div>
+<div class="deck-grid grid-2">
+<div class="panel"><h3>Replay miss</h3><p>No fixture for the key → explicit ReplayMiss with the expected path.</p></div>
+<div class="panel"><h3>Live without key</h3><p>Clear MissingApiKey mentioning OPENROUTER_API_KEY.</p></div>
+<div class="panel"><h3>Swallowed bugs</h3><p>Chain only falls through on Provider::Error.</p></div>
+<div class="panel"><h3>Unknown tool</h3><p>ToolSet raises UnknownTool at execution time.</p></div>
+<div class="panel"><h3>Vendor lock-in</h3><p>One interface, swappable impls — but you maintain the seam and the fixtures.</p></div>
+<div class="panel"><h3>Unstable prompts</h3><p>Replay keys thrash if prompt templates change — stabilise templates first.</p></div>
+</div>
+<div class="slide-foot"><span>Demo prints all of these explicitly</span><span>06 / 07</span></div>
+</section>
+<section class="deck-slide" data-label="Try It" data-speaker-notes="Close on the runnable demo and the interface's own test suite.">
+<div class="deck-head"><span class="index">06</span><h2 class="deck-title">Run the demo (container only)</h2></div>
+<div class="formula">cd examples &amp;&amp; just demo-provider-interface &nbsp;·&nbsp; just test-provider</div>
+<div class="deck-grid grid-2">
+<div class="panel"><h3>What it shows</h3><p>Completion, tool loop, fallback chain, embeddings with norm check, and an explicit replay miss — five surfaces in replay mode.</p></div>
+<div class="panel"><h3>Read next</h3><p>../components/provider-interface.md · ../components/router.md · ../tracks/agent-patterns.md</p></div>
+</div>
+<div class="slide-foot"><span>Replay mode, deterministic</span><span>07 / 07</span></div>
+</section>

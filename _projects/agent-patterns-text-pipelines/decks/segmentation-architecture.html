@@ -1,0 +1,92 @@
+---
+layout: deck
+title: "Segmentation and Chunking Architecture"
+permalink: /agent-patterns-text-pipelines/decks/segmentation-architecture/
+back_url: /agent-patterns-text-pipelines/#slide-decks
+back_label: slide decks
+pipeline_slides: true
+---
+<section class="deck-slide cover" data-label="Segmentation / Cover" data-speaker-notes="Lead with structure-first parsing, then use chunking as a bounded transform.">
+<p class="eyebrow">File-aware segmentation</p>
+<h1 class="deck-title">Structure first.<br><span class="accent">Split only as needed.</span></h1>
+<p class="subtitle">Preserve the file's own boundaries, derive retrieval children, and retain the coordinates needed to return to the original source.</p>
+<div class="deck-meta">architecture view · chunk profiles are configurable</div>
+</section>
+<section class="deck-slide" data-label="Parent Child Model" data-speaker-notes="Explain why parent-child separates retrieval precision from answer context.">
+<div class="deck-head"><span class="index">01</span><h2 class="deck-title">Two spans solve two different jobs</h2></div>
+<div class="deck-grid grid-2">
+<article class="panel"><span class="label">Parent</span><h3>Context and structure</h3><p>Section, page region, code scope, or timestamped passage. Carries title path and source coordinates.</p><p class="detail">Returned after a child match to restore surrounding context.</p></article>
+<article class="panel"><span class="label">Child</span><h3>Precise retrieval</h3><p>Smaller token-budgeted span for lexical and vector search.</p><p class="detail">Stores parent link, profile version, token count, offsets, embedding.</p></article>
+</div>
+<div class="flow">
+<div class="flow-node"><span class="node-index">PARSE</span><h3>Native structure</h3><p>Headings, blocks, pages, fields, AST, timestamps</p></div><span class="flow-arrow">→</span>
+<div class="flow-node"><span class="node-index">CHUNK</span><h3>Parent + child</h3><p>Keep source positions</p></div><span class="flow-arrow">→</span>
+<div class="flow-node"><span class="node-index">RETRIEVE</span><h3>Child match</h3><p>Expand to parent</p></div>
+</div>
+<div class="slide-foot"><span>Small match unit; larger context unit</span><span>02 / 07</span></div>
+</section>
+<section class="deck-slide" data-label="Format Aware Structure" data-speaker-notes="The source set covers NLP file processing, so chunking starts after file-type-specific parsing.">
+<div class="deck-head"><span class="index">02</span><h2 class="deck-title">The parser sets the first boundary</h2></div>
+<table class="data-table">
+<thead><tr><th>Input</th><th>Structure to preserve</th><th>Coordinate to retain</th></tr></thead>
+<tbody>
+<tr><td>Markdown / HTML</td><td>Heading path, paragraphs, lists, tables, code fences</td><td>Source offsets + heading ancestry</td></tr>
+<tr><td>PDF</td><td>Pages, layout blocks, tables, reading order</td><td>Page + block position</td></tr>
+<tr><td>Structured files</td><td>Records, keys, field groups</td><td>Record/key path</td></tr>
+<tr><td>Source code</td><td>AST nodes, functions, classes</td><td>File path + line range</td></tr>
+<tr><td>Media transcript</td><td>Speaker turns and topic spans</td><td>Start/end timestamp</td></tr>
+</tbody>
+</table>
+<div class="callout info"><strong>Fallback:</strong> use recursive splitting when one native structure unit exceeds the target model's token/context budget.</div>
+<div class="slide-foot"><span>Parser metadata is part of provenance</span><span>03 / 07</span></div>
+</section>
+<section class="deck-slide" data-label="Strategy Selection" data-speaker-notes="Present alternatives as profiles and baselines, not one universal strategy.">
+<div class="deck-head"><span class="index">03</span><h2 class="deck-title">Choose a profile by content</h2></div>
+<table class="data-table">
+<thead><tr><th>Strategy</th><th>Role</th><th>Primary trade-off</th></tr></thead>
+<tbody>
+<tr><td>Structure-aware</td><td>Default candidate for typed files</td><td>Parser cost vs preserved hierarchy</td></tr>
+<tr><td>Recursive</td><td>Oversized or weakly structured unit</td><td>Robust fallback vs boundary loss</td></tr>
+<tr><td>Semantic</td><td>Optional signal for topic shifts</td><td>Coherence vs embedding compute</td></tr>
+<tr><td>Fixed-size</td><td>Baseline for throughput/quality comparison</td><td>Simplicity vs structural damage</td></tr>
+<tr><td>Sliding window</td><td>Baseline when local overlap matters</td><td>Context continuity vs duplicate tokens</td></tr>
+</tbody>
+</table>
+<div class="callout"><strong>Parameters:</strong> set size in model tokens. Tune overlap with parent expansion, not as a universal percentage.</div>
+<div class="slide-foot"><span>Profile = parser + boundary policy + token budget</span><span>04 / 07</span></div>
+</section>
+<section class="deck-slide" data-label="Recursive Fallback" data-speaker-notes="Describe the separator cascade and the terminal fallback.">
+<div class="deck-head"><span class="index">04</span><h2 class="deck-title">Recursive splitting preserves the largest unit it can</h2></div>
+<div class="stack">
+<div class="card-row"><span class="num">01</span><div><h3>Paragraph boundary</h3><p>Split only if the parent section exceeds its budget.</p></div></div>
+<div class="card-row"><span class="num">02</span><div><h3>Line or block boundary</h3><p>Keep lists, tables, and code structures intact where parser rules allow.</p></div></div>
+<div class="card-row"><span class="num">03</span><div><h3>Sentence boundary</h3><p>Use sentence segmentation rather than punctuation-only regex where possible.</p></div></div>
+<div class="card-row"><span class="num">04</span><div><h3>Word boundary</h3><p>Fallback for an oversized sentence or long token sequence.</p></div></div>
+<div class="card-row"><span class="num">05</span><div><h3>Character boundary</h3><p>Last resort; record that structure was fragmented.</p></div></div>
+</div>
+<div class="slide-foot"><span>Token limits and separator order are profile settings</span><span>05 / 07</span></div>
+</section>
+<section class="deck-slide" data-label="Semantic and SFL Signals" data-speaker-notes="Semantic similarity and SFL features should inform candidate boundaries, not impose unsupported universal thresholds.">
+<div class="deck-head"><span class="index">05</span><h2 class="deck-title">Meaning signals can propose a boundary</h2></div>
+<div class="deck-grid grid-3">
+<article class="panel"><span class="label">Similarity</span><h3>Adjacent spans</h3><p>A drop in similarity may indicate a topic shift.</p></article>
+<article class="panel"><span class="label">Continuity</span><h3>Entities and topic</h3><p>Entity continuity can argue for keeping adjacent sentences together.</p></article>
+<article class="panel"><span class="label">SFL</span><h3>Metafunction shifts</h3><p>Process type, modality, theme/rheme can add boundary evidence.</p></article>
+</div>
+<div class="formula">boundary = structure constraints + optional semantic / linguistic evidence</div>
+<div class="callout danger"><strong>Do not hard-code the sample cutoffs.</strong> Similarity and Jaccard values in reference diagrams are illustrative until evaluated per corpus and model.</div>
+<div class="slide-foot"><span>Signals refine; parser structure anchors</span><span>06 / 07</span></div>
+</section>
+<section class="deck-slide" data-label="Evaluation Contract" data-speaker-notes="Close with the evaluation dimensions and versioning requirement.">
+<div class="deck-head"><span class="index">06</span><h2 class="deck-title">A chunk profile earns its place</h2></div>
+<div class="deck-grid grid-3">
+<div class="metric"><strong>Recall@k</strong><span>Does the relevant source span enter the candidate set?</span></div>
+<div class="metric"><strong>MRR / nDCG</strong><span>Does the useful evidence rank early?</span></div>
+<div class="metric"><strong>Citation accuracy</strong><span>Do offsets resolve to the source version?</span></div>
+<div class="metric"><strong>Context duplication</strong><span>How much overlap repeats retrieved content?</span></div>
+<div class="metric"><strong>Token cost</strong><span>How much context is sent after parent expansion?</span></div>
+<div class="metric"><strong>Processing cost</strong><span>What parser and embedding work does the profile require?</span></div>
+</div>
+<div class="callout info"><strong>Versioning rule:</strong> parser, boundary algorithm, and profile changes create a new chunk-set generation.</div>
+<div class="slide-foot"><span>Compare profiles on the same query set</span><span>07 / 07</span></div>
+</section>

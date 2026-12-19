@@ -1,0 +1,92 @@
+---
+layout: deck
+title: "NLP Pipeline Architecture"
+permalink: /agent-patterns-text-pipelines/decks/nlp-pipeline-architecture/
+back_url: /agent-patterns-text-pipelines/#slide-decks
+back_label: slide decks
+pipeline_slides: true
+---
+<section class="deck-slide cover" data-label="Pipeline / Cover" data-speaker-notes="Frame this as the architecture of a source-grounded NLP pipeline, not a claim about deployed implementation.">
+<p class="eyebrow">From file to retrievable evidence</p>
+<h1 class="deck-title">NLP Pipeline<br><span class="accent">Architecture</span></h1>
+<p class="subtitle">A source becomes a versioned document, structured parent and child chunks, linguistic annotations, and citable retrieval evidence.</p>
+<div class="deck-meta">architecture view · design intent · 2026-12</div>
+</section>
+<section class="deck-slide" data-label="Three Boundaries" data-speaker-notes="Keep source identity, execution state, and retrieval output separate so changes remain traceable.">
+<div class="deck-head"><span class="index">01</span><h2 class="deck-title">Three boundaries, one lineage</h2></div>
+<p class="deck-intro">The pipeline is easier to reason about when files, runs, and evidence have distinct identities.</p>
+<div class="deck-grid grid-3">
+<article class="panel"><span class="label">Source</span><h3>What arrived</h3><p>Stable source ID plus immutable content version and digest.</p><p class="detail">Parser type · timestamps/pages · raw offsets</p></article>
+<article class="panel"><span class="label">Execution</span><h3>What ran</h3><p>Processing run bound to pipeline, schema, and model configuration.</p><p class="detail">Stage attempts · fingerprints · errors</p></article>
+<article class="panel"><span class="label">Evidence</span><h3>What can be retrieved</h3><p>Parent context, child spans, annotations, and versioned embeddings.</p><p class="detail">Citations resolve to source version and location</p></article>
+</div>
+<div class="callout"><strong>Claim → Leak:</strong> “The pipeline just chunks text.” The output also needs structure, offsets, run provenance, and a route back to the source.</div>
+<div class="slide-foot"><span>Source → run → evidence</span><span>02 / 07</span></div>
+</section>
+<section class="deck-slide" data-label="Processing Flow" data-speaker-notes="These boxes group the detailed stages in the source documents; retrieval is a separate query-time path.">
+<div class="deck-head"><span class="index">02</span><h2 class="deck-title">Processing flow</h2></div>
+<p class="deck-intro">Persist each stage output against the source version and producing run.</p>
+<div class="flow">
+<div class="flow-node"><span class="node-index">01 / REGISTER</span><h3>Source version</h3><p>Digest, parser, origin coordinates</p></div><span class="flow-arrow">→</span>
+<div class="flow-node"><span class="node-index">02 / STRUCTURE</span><h3>Parse + chunk</h3><p>Sections, parent and child spans</p></div><span class="flow-arrow">→</span>
+<div class="flow-node"><span class="node-index">03 / ENRICH</span><h3>Normalize + tag</h3><p>Tokens, NER, dependencies, SFL</p></div><span class="flow-arrow">→</span>
+<div class="flow-node"><span class="node-index">04 / INDEX</span><h3>Embed + commit</h3><p>Model-versioned vectors and run event</p></div>
+</div>
+<div class="deck-grid grid-2">
+<div class="panel"><h3>Stable coordinates</h3><p>Keep page, timestamp, and raw-text offsets. If normalization changes text positions, preserve a mapping to the original coordinates.</p></div>
+<div class="panel"><h3>Versioned transformations</h3><p>A changed parser, chunk profile, schema, or model creates a new output generation; it does not silently rewrite the source.</p></div>
+</div>
+<div class="slide-foot"><span>Ingestion path</span><span>03 / 07</span></div>
+</section>
+<section class="deck-slide" data-label="Schema Follows Provenance" data-speaker-notes="These are conceptual record roles, not a final migration or database DDL.">
+<div class="deck-head"><span class="index">03</span><h2 class="deck-title">The schema follows provenance</h2></div>
+<p class="deck-intro">Typed keys carry identity and joins. JSONB holds versioned annotation payloads where flexible structure helps.</p>
+<table class="data-table">
+<thead><tr><th>Record</th><th>Owns</th><th>Critical lineage</th></tr></thead>
+<tbody>
+<tr><td>source_version</td><td>Immutable file content</td><td>source_id · digest · parser metadata</td></tr>
+<tr><td>processing_run</td><td>One configured execution</td><td>pipeline/schema/model fingerprints</td></tr>
+<tr><td>section / chunk</td><td>Parent context and retrieval spans</td><td>source version · parent IDs · offsets · profile version</td></tr>
+<tr><td>annotation</td><td>POS, NER, dependency, SFL</td><td>chunk · run · annotation schema/model</td></tr>
+<tr><td>embedding</td><td>Vector for retrieval child</td><td>chunk · run · model · dimensions</td></tr>
+<tr><td>run_event</td><td>Stage lifecycle and failure evidence</td><td>stage · attempt · status · fingerprints</td></tr>
+</tbody>
+</table>
+<div class="slide-foot"><span>Relational spine + flexible annotations</span><span>04 / 07</span></div>
+</section>
+<section class="deck-slide" data-label="Persistence Boundary" data-speaker-notes="The docs identify PostgreSQL as durable storage and Redis/Ohm as cache. ROM can sit above the SQL relation layer only if the project chooses it coherently.">
+<div class="deck-head"><span class="index">04</span><h2 class="deck-title">One durable owner</h2></div>
+<div class="deck-grid grid-2">
+<article class="panel"><span class="label">Durable</span><h3>PostgreSQL + pgvector</h3><p>Source versions, runs, completed outputs, annotations, and searchable vectors.</p><p class="detail">Sequel is the documented SQL baseline.</p></article>
+<article class="panel"><span class="label">Disposable</span><h3>Redis + Ohm</h3><p>Optional leases, queue state, and rebuildable intermediate results with explicit TTLs.</p><p class="detail">A cache hit can accelerate work; cache loss cannot erase its only durable copy.</p></article>
+<article class="panel"><span class="label">Adapter option</span><h3>ROM + rom-sql + rom-repository</h3><p>Candidate mapping and repository boundary over SQL relations when its abstractions are used consistently.</p><p class="detail">ROM-SQL uses Sequel; avoid mixing overlapping persistence APIs without a clear boundary.</p></article>
+<article class="panel"><span class="label">Commit rule</span><h3>Output first, completion second</h3><p>Commit stage output and run status together where possible. Retry from durable fingerprints.</p></article>
+</div>
+<div class="callout danger"><strong>Leak:</strong> treating Redis session state as the authoritative record makes recovery depend on cache retention.</div>
+<div class="slide-foot"><span>Store ownership</span><span>05 / 07</span></div>
+</section>
+<section class="deck-slide" data-label="Query-Time Retrieval" data-speaker-notes="Retrieval is distinct from ingestion. The child is the match unit; parent expansion restores the context needed for generation.">
+<div class="deck-head"><span class="index">05</span><h2 class="deck-title">Retrieval restores the context</h2></div>
+<div class="flow">
+<div class="flow-node"><span class="node-index">01</span><h3>Lexical</h3><p>Exact terms and fields</p></div><span class="flow-arrow">+</span>
+<div class="flow-node"><span class="node-index">02</span><h3>Vector</h3><p>Semantic child matches</p></div><span class="flow-arrow">→</span>
+<div class="flow-node"><span class="node-index">03</span><h3>Fuse + rerank</h3><p>Rank fusion, then cross-encoder</p></div><span class="flow-arrow">→</span>
+<div class="flow-node"><span class="node-index">04</span><h3>Expand</h3><p>Parent context and source offsets</p></div>
+</div>
+<div class="deck-grid grid-2">
+<div class="panel"><h3>Return evidence</h3><p>Source version, section path, offsets, and annotation provenance travel with retrieved context.</p></div>
+<div class="panel"><h3>Keep summaries in their lane</h3><p>Generated summaries can enrich retrieval, but they do not replace source text or citations.</p></div>
+</div>
+<div class="slide-foot"><span>Query-time path</span><span>06 / 07</span></div>
+</section>
+<section class="deck-slide" data-label="Quality and Open Decisions" data-speaker-notes="Keep numeric model cutoffs and listed metrics provisional until measured against the target corpus and model catalog.">
+<div class="deck-head"><span class="index">06</span><h2 class="deck-title">What remains a design choice</h2></div>
+<div class="deck-grid grid-2">
+<div class="panel"><h3>Quality gates</h3><p>Validate parser output, chunk boundaries, annotation schema, vector dimensions, and citation resolution per stage.</p></div>
+<div class="panel"><h3>Retry policy</h3><p>Idempotency keys include source version, stage, and configuration. Reprocess only what changed.</p></div>
+<div class="panel"><h3>Persistence mapping</h3><p>Sequel remains the baseline; ROM is an optional repository/mapping layer pending an explicit choice.</p></div>
+<div class="panel"><h3>Benchmarks</h3><p>Chunk size, overlap, model thresholds, throughput, and cache rates require workload-specific evaluation.</p></div>
+</div>
+<div class="callout info"><strong>Evidence status:</strong> architecture notes and QMD results inform these patterns; they do not prove the components are deployed.</div>
+<div class="slide-foot"><span>Design decisions, not deployment claims</span><span>07 / 07</span></div>
+</section>

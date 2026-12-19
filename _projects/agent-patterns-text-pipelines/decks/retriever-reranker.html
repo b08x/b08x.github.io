@@ -1,0 +1,78 @@
+---
+layout: deck
+title: "Retriever + Reranker"
+permalink: /agent-patterns-text-pipelines/decks/retriever-reranker/
+back_url: /agent-patterns-text-pipelines/#slide-decks
+back_label: slide decks
+pipeline_slides: true
+---
+<section class="deck-slide cover" data-label="Retriever / Cover" data-speaker-notes="Three stages: candidates, fusion, rerank — each with a different trust level.">
+<p class="eyebrow">Hybrid retrieval</p>
+<h1 class="deck-title">Retrieve wide.<br><span class="accent">Fuse. Rerank safely.</span></h1>
+<p class="subtitle">Vector + lexical candidates, reciprocal rank fusion, then a rerank whose output is treated as untrusted — with citations back to source offsets.</p>
+<div class="deck-meta">component deck · demo: examples/retriever-reranker/demo.rb</div>
+</section>
+<section class="deck-slide" data-label="Hybrid Candidates" data-speaker-notes="Neither modality alone covers paraphrases and exact codes.">
+<div class="deck-head"><span class="index">01</span><h2 class="deck-title">Two candidate lists, two failure modes covered</h2></div>
+<div class="deck-grid grid-2">
+<article class="panel"><span class="label">Vector</span><h3>Semantic match</h3><p>Embedding cosine finds paraphrases and related passages. Misses exact identifiers and rare codes.</p></article>
+<article class="panel"><span class="label">Lexical</span><h3>Exact terms</h3><p>tsvector + ts_rank finds error codes, API names, identifiers. Cannot match a paraphrase.</p></article>
+</div>
+<div class="flow">
+<div class="flow-node"><span class="node-index">QUERY</span><h3>natural language</h3><p>embed + tokenise</p></div><span class="flow-arrow">→</span>
+<div class="flow-node"><span class="node-index">VECTOR</span><h3>top-k by cosine</h3><p>pgvector &lt;=&gt;</p></div><span class="flow-arrow">→</span>
+<div class="flow-node"><span class="node-index">LEXICAL</span><h3>top-k by ts_rank</h3><p>OR-of-terms query</p></div><span class="flow-arrow">→</span>
+<div class="flow-node"><span class="node-index">FUSE</span><h3>RRF</h3><p>combined pool</p></div>
+</div>
+<div class="slide-foot"><span>Hybrid = union of strengths</span><span>02 / 07</span></div>
+</section>
+<section class="deck-slide" data-label="RRF" data-speaker-notes="RRF needs no score calibration across incomparable scoring functions.">
+<div class="deck-head"><span class="index">02</span><h2 class="deck-title">Reciprocal rank fusion needs no calibration</h2></div>
+<div class="formula">score(d) = Σ over lists of 1 / (k + rank(d)) &nbsp;·&nbsp; k = 60</div>
+<div class="deck-grid grid-2">
+<div class="panel"><h3>Why it works</h3><p>Vector scores (0..1 cosine) and lexical scores (ts_rank) are not comparable — but ranks are. RRF combines ranks only.</p></div>
+<div class="panel"><h3>Properties</h3><p>A document in both lists outranks one in a single list. Parameter-light (just k) and robust to score scale.</p></div>
+</div>
+<div class="callout info"><strong>Demo:</strong> query "how can I speed up nearest neighbour search with an index" — the ANN paragraph tops vector, lexical, and fused lists.</div>
+<div class="slide-foot"><span>Cormack et al., SIGIR 2009</span><span>03 / 07</span></div>
+</section>
+<section class="deck-slide" data-label="Safe Rerank" data-speaker-notes="The reranker's reply is untrusted: filter unknown ids, dedup, append omissions.">
+<div class="deck-head"><span class="index">03</span><h2 class="deck-title">The reranker proposes; the retriever disposes</h2></div>
+<div class="stack">
+<div class="card-row"><span class="num">1</span><div><h3>Ask the model for an id ranking</h3><p>Listwise prompt over the fused pool.</p></div></div>
+<div class="card-row"><span class="num">2</span><div><h3>Keep only known ids, drop duplicates</h3><p>Hallucinated id 99 is discarded.</p></div></div>
+<div class="card-row"><span class="num">3</span><div><h3>Append anything the model omitted</h3><p>A bad rerank never loses candidates.</p></div></div>
+<div class="card-row"><span class="num">4</span><div><h3>Provider failure → keep fused order</h3><p>The fallback is the pre-rerank ranking, not an error page.</p></div></div>
+</div>
+<div class="callout danger"><strong>Failure mode:</strong> trusting rerank output verbatim — hallucinated ids or omissions silently drop the right answer.</div>
+<div class="slide-foot"><span>Demo fixture ranks 7, 8, 4</span><span>04 / 07</span></div>
+</section>
+<section class="deck-slide" data-label="Citations" data-speaker-notes="Every hit carries source, version, offsets.">
+<div class="deck-head"><span class="index">04</span><h2 class="deck-title">Hits are citations, not just text</h2></div>
+<div class="deck-grid grid-2">
+<div class="panel"><h3>Returned per hit</h3><p>id, source file, score, text — plus (source version, start/end offsets) via the lineage store.</p></div>
+<div class="panel"><h3>Context expansion</h3><p>A child hit expands to its parent section for prompt context, keeping precision and context separate.</p></div>
+<div class="panel"><h3>Verifier handoff</h3><p>Citations let the verifier check claims against the exact source slice.</p></div>
+<div class="panel"><h3>Evaluator loop</h3><p>recall@k over a labelled query set decides k, fusion, and rerank settings.</p></div>
+</div>
+<div class="slide-foot"><span>(source, version, offsets) on every hit</span><span>05 / 07</span></div>
+</section>
+<section class="deck-slide" data-label="When Not" data-speaker-notes="When hybrid retrieval is overkill.">
+<div class="deck-head"><span class="index">05</span><h2 class="deck-title">When not to use hybrid + rerank</h2></div>
+<div class="deck-grid grid-2">
+<div class="panel"><h3>Tiny static corpus</h3><p>A plain full-text query over a few dozen pages is enough.</p></div>
+<div class="panel"><h3>Tight latency budget</h3><p>Reranking is the most expensive stage; measure before adding it.</p></div>
+<div class="panel"><h3>No validation possible</h3><p>Without the known-ids fallback, a bad rerank silently loses candidates.</p></div>
+<div class="panel"><h3>Exact-match workloads</h3><p>Error codes and identifiers: lexical alone, skip the vector stage.</p></div>
+</div>
+<div class="slide-foot"><span>Start simple, add stages as evaluation demands</span><span>06 / 07</span></div>
+</section>
+<section class="deck-slide" data-label="Try It" data-speaker-notes="Close on the runnable demo.">
+<div class="deck-head"><span class="index">06</span><h2 class="deck-title">Run the demo (container only)</h2></div>
+<div class="formula">cd examples &amp;&amp; just demo-retriever-reranker &nbsp;·&nbsp; just test-core</div>
+<div class="deck-grid grid-2">
+<div class="panel"><h3>What it shows</h3><p>Vector top-5, lexical top-5, RRF-fused pool, and the reranked top-3 for one query — each stage printed.</p></div>
+<div class="panel"><h3>Read next</h3><p>../components/retriever-reranker.md · ../components/verifier.md · ../rag-pipeline.html</p></div>
+</div>
+<div class="slide-foot"><span>Replay mode, deterministic</span><span>07 / 07</span></div>
+</section>

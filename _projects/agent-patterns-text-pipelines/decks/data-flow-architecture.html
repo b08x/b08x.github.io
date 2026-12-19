@@ -1,0 +1,95 @@
+---
+layout: deck
+title: "Data Flow and State Management"
+permalink: /agent-patterns-text-pipelines/decks/data-flow-architecture/
+back_url: /agent-patterns-text-pipelines/#slide-decks
+back_label: slide decks
+pipeline_slides: true
+---
+<section class="deck-slide cover" data-label="Data Flow / Cover" data-speaker-notes="Set the central design claim: durable evidence lives in the relational store; caches are recoverable.">
+<p class="eyebrow">Data flow &amp; state management</p>
+<h1 class="deck-title">Keep the source.<br><span class="accent">Version the work.</span></h1>
+<p class="subtitle">A file becomes a source version, a configured run, parent and child chunks, annotations, vectors, and a citable retrieval result.</p>
+<div class="deck-meta">architecture view · chunking + persistence + retrieval</div>
+</section>
+<section class="deck-slide" data-label="Durable Owner" data-speaker-notes="State the durable owner clearly, with no dual-write ambiguity between Redis and PostgreSQL.">
+<div class="deck-head"><span class="index">01</span><h2 class="deck-title">One durable owner</h2></div>
+<div class="deck-grid grid-2">
+<article class="panel"><span class="label">Canonical records</span><h3>PostgreSQL + pgvector</h3><p>Source versions, runs, completed outputs, annotations, and retrieval vectors.</p><p class="detail">Commit output before marking the stage complete.</p></article>
+<article class="panel"><span class="label">Rebuildable state</span><h3>Redis + Ohm</h3><p>Leases, queues, progress hints, and temporary stage results.</p><p class="detail">Explicit TTLs; cache misses fall back to durable state.</p></article>
+</div>
+<div class="callout"><strong>Claim → Leak:</strong> “The cache archives the session.” A cache expiry must not erase the only copy of work or recovery state.</div>
+<div class="slide-foot"><span>Source of truth: PostgreSQL</span><span>02 / 08</span></div>
+</section>
+<section class="deck-slide" data-label="Versioned Flow" data-speaker-notes="The run carries configuration and stage events; output lineage remains connected to an immutable input version.">
+<div class="deck-head"><span class="index">02</span><h2 class="deck-title">The flow carries lineage forward</h2></div>
+<div class="flow">
+<div class="flow-node"><span class="node-index">SOURCE</span><h3>Version</h3><p>Digest + parser</p></div><span class="flow-arrow">→</span>
+<div class="flow-node"><span class="node-index">EXECUTION</span><h3>Run</h3><p>Config + model</p></div><span class="flow-arrow">→</span>
+<div class="flow-node"><span class="node-index">STRUCTURE</span><h3>Parent</h3><p>Section + offsets</p></div><span class="flow-arrow">→</span>
+<div class="flow-node"><span class="node-index">RETRIEVAL</span><h3>Child</h3><p>Token-budget span</p></div>
+</div>
+<div class="deck-grid grid-3">
+<div class="panel"><h3>Annotation</h3><p>Schema and model versions; confidence and payload.</p></div>
+<div class="panel"><h3>Embedding</h3><p>Chunk/run IDs; model version and dimensions.</p></div>
+<div class="panel"><h3>Run event</h3><p>Stage, attempt, status, timing, and fingerprints.</p></div>
+</div>
+<div class="slide-foot"><span>Source → version → run → outputs</span><span>03 / 08</span></div>
+</section>
+<section class="deck-slide" data-label="Chunk Records" data-speaker-notes="Parent and child spans are distinct data products. Index children; expand to parent during answer construction.">
+<div class="deck-head"><span class="index">03</span><h2 class="deck-title">Parent context. Child precision.</h2></div>
+<div class="deck-grid grid-2">
+<article class="panel"><span class="label">Parent / context</span><h3>Section or bounded span</h3><p>Keep heading path, page or timestamp coordinates, and enough surrounding text to interpret child matches.</p><p class="detail">May remain unembedded when only children need precise retrieval.</p></article>
+<article class="panel"><span class="label">Child / retrieval</span><h3>Token-budgeted span</h3><p>Index for lexical/vector matching, linked to its parent and exact source version.</p><p class="detail">Store raw offsets, token count, profile version, fingerprint.</p></article>
+</div>
+<div class="callout info"><strong>Re-chunking creates a new generation.</strong> New boundaries or embeddings should not silently overwrite the source or mix with older profiles.</div>
+<div class="slide-foot"><span>Structure first; recursive split as fallback</span><span>04 / 08</span></div>
+</section>
+<section class="deck-slide" data-label="Processing and Recovery" data-speaker-notes="Use idempotency to make stage retries safe and preserve failure diagnostics.">
+<div class="deck-head"><span class="index">04</span><h2 class="deck-title">Runs are recoverable state machines</h2></div>
+<div class="flow">
+<div class="flow-node"><span class="node-index">CLAIM</span><h3>Stage key</h3><p>Source + stage + config</p></div><span class="flow-arrow">→</span>
+<div class="flow-node"><span class="node-index">PROCESS</span><h3>Record attempt</h3><p>Input fingerprint + started_at</p></div><span class="flow-arrow">→</span>
+<div class="flow-node"><span class="node-index">COMMIT</span><h3>Persist output</h3><p>Output fingerprint + event</p></div><span class="flow-arrow">→</span>
+<div class="flow-node"><span class="node-index">RETRY</span><h3>Resume or repair</h3><p>Do not duplicate accepted output</p></div>
+</div>
+<div class="deck-grid grid-2">
+<div class="panel"><h3>Idempotency key</h3><p>Source version, stage name, pipeline/schema/model configuration.</p></div>
+<div class="panel"><h3>Failure record</h3><p>Attempt, error, timing, correlation ID, and retry lineage.</p></div>
+</div>
+<div class="slide-foot"><span>Durable checkpoint before completion</span><span>05 / 08</span></div>
+</section>
+<section class="deck-slide" data-label="Hybrid Retrieval" data-speaker-notes="Explain the contextual hybrid retrieval sequence and the source-grounded response contract.">
+<div class="deck-head"><span class="index">05</span><h2 class="deck-title">The query path restores context</h2></div>
+<div class="flow">
+<div class="flow-node"><span class="node-index">01</span><h3>Lexical</h3><p>Term + field match</p></div><span class="flow-arrow">+</span>
+<div class="flow-node"><span class="node-index">02</span><h3>Vector</h3><p>Semantic candidates</p></div><span class="flow-arrow">→</span>
+<div class="flow-node"><span class="node-index">03</span><h3>Fuse + rerank</h3><p>RRF then relevance order</p></div><span class="flow-arrow">→</span>
+<div class="flow-node"><span class="node-index">04</span><h3>Expand + cite</h3><p>Parent context + offsets</p></div>
+</div>
+<div class="callout"><strong>Return:</strong> the source version, section path, offsets, and annotation provenance that support the answer.</div>
+<div class="slide-foot"><span>Summaries enrich; source spans substantiate</span><span>06 / 08</span></div>
+</section>
+<section class="deck-slide" data-label="Persistence Choice" data-speaker-notes="Connect to the user's earlier ROM query while retaining a conservative choice: Sequel baseline, ROM as an option over Sequel-backed relations.">
+<div class="deck-head"><span class="index">06</span><h2 class="deck-title">Choose one SQL boundary</h2></div>
+<div class="deck-grid grid-2">
+<article class="panel"><span class="label">Documented baseline</span><h3>Sequel</h3><p>Direct SQL datasets and PostgreSQL/pgvector integration; use as the current reference boundary.</p></article>
+<article class="panel"><span class="label">Optional mapping layer</span><h3>ROM + rom-sql + rom-repository</h3><p>Relations, commands, and repositories can organize persistence access while ROM-SQL uses Sequel underneath.</p></article>
+</div>
+<div class="callout danger"><strong>Do not mix APIs by accident.</strong> Pick the relation/repository boundary, keep transaction ownership explicit, and avoid making Redis a competing durable store.</div>
+<div class="slide-foot"><span>Candidate stack; verify gem catalog before adoption</span><span>07 / 08</span></div>
+</section>
+<section class="deck-slide" data-label="Design Status" data-speaker-notes="Numeric targets are carried forward only as unvalidated historic values.">
+<div class="deck-head"><span class="index">07</span><h2 class="deck-title">Targets need a workload</h2></div>
+<table class="data-table">
+<thead><tr><th>Previously listed target</th><th>Status</th><th>What must be measured</th></tr></thead>
+<tbody>
+<tr><td>Cache hit rate &gt;80%</td><td>Unvalidated</td><td>Corpus, cache keys, TTL and request mix</td></tr>
+<tr><td>Stage transition &lt;500 ms</td><td>Unvalidated</td><td>Queue, database, parser and network conditions</td></tr>
+<tr><td>1,000+ documents/hour</td><td>Unvalidated</td><td>File mix, model, concurrency and hardware</td></tr>
+<tr><td>&lt;2 GB at 10K documents</td><td>Unvalidated</td><td>Retention, indexes, embeddings and cache size</td></tr>
+<tr><td>≥85% SFL consistency</td><td>Unvalidated</td><td>Annotated corpus and scoring protocol</td></tr>
+</tbody>
+</table>
+<div class="slide-foot"><span>Architecture values are not benchmarks</span><span>08 / 08</span></div>
+</section>

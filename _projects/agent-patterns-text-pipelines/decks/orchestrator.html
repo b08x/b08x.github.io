@@ -1,0 +1,83 @@
+---
+layout: deck
+title: "Orchestrator"
+permalink: /agent-patterns-text-pipelines/decks/orchestrator/
+back_url: /agent-patterns-text-pipelines/#slide-decks
+back_label: slide decks
+pipeline_slides: true
+---
+<section class="deck-slide cover" data-label="Orchestrator / Cover" data-speaker-notes="The orchestrator owns the plan, not the work.">
+<p class="eyebrow">Plan execution</p>
+<h1 class="deck-title">Steps declare deps.<br><span class="accent">The run is a DAG.</span></h1>
+<p class="subtitle">Named steps, topological execution, bounded retries, and a per-attempt trace — so agent runs are auditable and resumable.</p>
+<div class="deck-meta">component deck · demo: examples/orchestrator/demo.rb</div>
+</section>
+<section class="deck-slide" data-label="DAG Steps" data-speaker-notes="Each step receives the shared context and the provider interface.">
+<div class="deck-head"><span class="index">01</span><h2 class="deck-title">A step is name + deps + block</h2></div>
+<div class="flow">
+<div class="flow-node"><span class="node-index">RESEARCH</span><h3>deps: []</h3><p>provider.complete</p></div><span class="flow-arrow">→</span>
+<div class="flow-node"><span class="node-index">DRAFT</span><h3>deps: [research]</h3><p>uses ctx[:research]</p></div><span class="flow-arrow">→</span>
+<div class="flow-node"><span class="node-index">AUDIT</span><h3>deps: [draft]</h3><p>PASS / FAIL verdict</p></div><span class="flow-arrow">→</span>
+<div class="flow-node"><span class="node-index">FINALIZE</span><h3>deps: [draft, audit]</h3><p>redrafts on FAIL</p></div>
+</div>
+<div class="deck-grid grid-2">
+<div class="panel"><h3>Context</h3><p>A shared hash; each step's result lands under its name for dependents.</p></div>
+<div class="panel"><h3>Cycle check</h3><p>Kahn's algorithm raises explicitly on dependency cycles instead of hanging.</p></div>
+</div>
+<div class="slide-foot"><span>Demo plan: research → draft → audit → finalize</span><span>02 / 07</span></div>
+</section>
+<section class="deck-slide" data-label="Retries and Trace" data-speaker-notes="Only Provider::Error retries; programming errors propagate.">
+<div class="deck-head"><span class="index">02</span><h2 class="deck-title">Bounded retries, every attempt traced</h2></div>
+<div class="deck-grid grid-2">
+<div class="panel"><h3>Retry policy</h3><p>Provider errors (rate limit, outage, replay miss) retry up to max_retries, then fail loudly — never loop forever.</p></div>
+<div class="panel"><h3>Error discipline</h3><p>Only Provider::Error is retried. A bug (ArgumentError) propagates immediately — the chain never swallows programming errors.</p></div>
+<div class="panel"><h3>Trace</h3><p>Each attempt recorded: step, status (ok/retry/failed), attempt number. A crashed run is auditable; durable resume lives in the lineage store.</p></div>
+<div class="panel"><h3>Demo output</h3><p>research ok attempts=1 · draft ok · audit ok · finalize ok — all attempts=1 in replay mode.</p></div>
+</div>
+<div class="callout danger"><strong>Failure mode:</strong> unbounded retries on a down provider — always set the budget.</div>
+<div class="slide-foot"><span>Trace rows: {step, status, attempts}</span><span>03 / 07</span></div>
+</section>
+<section class="deck-slide" data-label="Patterns" data-speaker-notes="DAG for the known skeleton; bounded loops inside a step for exploration.">
+<div class="deck-head"><span class="index">03</span><h2 class="deck-title">Choose the orchestration shape</h2></div>
+<table class="data-table">
+<thead><tr><th>Variant</th><th>Shape</th><th>Tradeoff</th></tr></thead>
+<tbody>
+<tr><td>DAG of steps (demo)</td><td>explicit deps, topological</td><td>auditable, resumable; rigid</td></tr>
+<tr><td>ReAct loop</td><td>model picks next action</td><td>flexible; hard to bound/audit</td></tr>
+<tr><td>Hub-and-spoke</td><td>coordinator + role agents</td><td>clear ownership; coordination cost</td></tr>
+<tr><td>Command-driven</td><td>named commands → fixed workflows</td><td>predictable; less adaptive</td></tr>
+</tbody>
+</table>
+<div class="callout info"><strong>Hybrid:</strong> a DAG for the known skeleton, a bounded ReAct loop inside one step for exploration. Diagrams: hub-and-spoke-orchestration.html, layered-execution-model.html.</div>
+<div class="slide-foot"><span>Diagrams in repo root</span><span>04 / 07</span></div>
+</section>
+<section class="deck-slide" data-label="Roles" data-speaker-notes="Role agents keep prompts and tools focused.">
+<div class="deck-head"><span class="index">04</span><h2 class="deck-title">Hub-and-spoke roles</h2></div>
+<div class="deck-grid grid-2">
+<article class="panel"><span class="label">Researcher</span><h3>Gather + cite</h3><p>Reads the retrieval index, returns cited findings.</p></article>
+<article class="panel"><span class="label">Builder</span><h3>Produce the artifact</h3><p>Drafts from research; calls tools via the provider interface.</p></article>
+<article class="panel"><span class="label">Auditor</span><h3>Check against sources</h3><p>Verifier pattern: PASS/FAIL with reasons.</p></article>
+<article class="panel"><span class="label">Tester</span><h3>Run the gates</h3><p>Quality-gate checks; reports pass/fail with details.</p></article>
+</div>
+<div class="callout"><strong>One coordinator, many roles:</strong> the orchestrator routes, collects, and decides retries — roles never talk to each other directly.</div>
+<div class="slide-foot"><span>See hub-and-spoke-orchestration.html</span><span>05 / 07</span></div>
+</section>
+<section class="deck-slide" data-label="Failure Modes" data-speaker-notes="Four ways orchestration fails.">
+<div class="deck-head"><span class="index">05</span><h2 class="deck-title">Failure modes</h2></div>
+<div class="deck-grid grid-2">
+<div class="panel"><h3>Dependency cycle</h3><p>Raised explicitly at planning time (demo: RuntimeError with the pending set).</p></div>
+<div class="panel"><h3>Unbounded retry</h3><p>Budget exceeded → failed status in trace, exception raised.</p></div>
+<div class="panel"><h3>Swallowed bugs</h3><p>Only Provider::Error retries; everything else propagates.</p></div>
+<div class="panel"><h3>No trace</h3><p>Without attempt records, a retry looks identical to a duplicate — record every attempt.</p></div>
+</div>
+<div class="slide-foot"><span>Demo tests cover all four</span><span>06 / 07</span></div>
+</section>
+<section class="deck-slide" data-label="Try It" data-speaker-notes="Close on the runnable demo.">
+<div class="deck-head"><span class="index">06</span><h2 class="deck-title">Run the demo (container only)</h2></div>
+<div class="formula">cd examples &amp;&amp; just demo-orchestrator &nbsp;·&nbsp; just test-core</div>
+<div class="deck-grid grid-2">
+<div class="panel"><h3>What it shows</h3><p>A 4-step plan over the provider interface with a printed attempt trace and the audit verdict steering finalize.</p></div>
+<div class="panel"><h3>Read next</h3><p>../components/orchestrator.md · ../components/verifier.md · ../tracks/agent-patterns.md</p></div>
+</div>
+<div class="slide-foot"><span>Replay mode, deterministic</span><span>07 / 07</span></div>
+</section>

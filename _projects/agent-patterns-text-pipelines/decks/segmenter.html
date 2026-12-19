@@ -1,0 +1,86 @@
+---
+layout: deck
+title: "Segmenter / Chunker"
+permalink: /agent-patterns-text-pipelines/decks/segmenter/
+back_url: /agent-patterns-text-pipelines/#slide-decks
+back_label: slide decks
+pipeline_slides: true
+---
+<section class="deck-slide cover" data-label="Segmenter / Cover" data-speaker-notes="Structure first, budget second, offsets always.">
+<p class="eyebrow">Structure-aware chunking</p>
+<h1 class="deck-title">Parents for context.<br><span class="accent">Children for matching.</span></h1>
+<p class="subtitle">Parse native structure into sections, split each into token-budgeted children, and keep offsets into the source version.</p>
+<div class="deck-meta">component deck · demo: examples/segmenter/demo.rb</div>
+</section>
+<section class="deck-slide" data-label="Parent Child" data-speaker-notes="Two spans solve two jobs: precision at child level, context at parent level.">
+<div class="deck-head"><span class="index">01</span><h2 class="deck-title">Two spans solve two different jobs</h2></div>
+<div class="deck-grid grid-2">
+<article class="panel"><span class="label">Parent</span><h3>Section</h3><p>Heading-pathed region of the source. Returned after a child match to restore context. Carries title path and offsets.</p></article>
+<article class="panel"><span class="label">Child</span><h3>Chunk</h3><p>Token-budgeted span for lexical and vector search. Stores parent_id, start/end offsets, token_count, profile_version.</p></article>
+</div>
+<div class="flow">
+<div class="flow-node"><span class="node-index">PARSE</span><h3>Headings → sections</h3><p>path + offsets</p></div><span class="flow-arrow">→</span>
+<div class="flow-node"><span class="node-index">CHUNK</span><h3>Recursive split</h3><p>token budget</p></div><span class="flow-arrow">→</span>
+<div class="flow-node"><span class="node-index">RETRIEVE</span><h3>Child match</h3><p>expand to parent</p></div>
+</div>
+<div class="slide-foot"><span>Small match unit; larger context unit</span><span>02 / 07</span></div>
+</section>
+<section class="deck-slide" data-label="Recursive Fallback" data-speaker-notes="Separator cascade: paragraph, line, sentence, word; hard split only as terminal fallback.">
+<div class="deck-head"><span class="index">02</span><h2 class="deck-title">Recursive splitting respects structure</h2></div>
+<div class="stack">
+<div class="card-row"><span class="num">1</span><div><h3>Try the strongest separator</h3><p>"\n\n" → "\n" → ". " → " "</p></div></div>
+<div class="card-row"><span class="num">2</span><div><h3>Keep pieces that fit the budget</h3><p>Accumulate into a buffer while under max_tokens.</p></div></div>
+<div class="card-row"><span class="num">3</span><div><h3>Recurse with finer separators</h3><p>Only for pieces that exceed the budget on their own.</p></div></div>
+<div class="card-row"><span class="num">4</span><div><h3>Hard-split words as last resort</h3><p>Never split mid-word; offsets still recorded.</p></div></div>
+</div>
+<div class="callout">Budget in <strong>tokens</strong> (the embedding model's tokenizer), not characters.</div>
+<div class="slide-foot"><span>Demo: 40-token budget, profile structure-recursive/v1</span><span>03 / 07</span></div>
+</section>
+<section class="deck-slide" data-label="Strategy Matrix" data-speaker-notes="Pick by document type and measure; structure-aware first when a parser exists.">
+<div class="deck-head"><span class="index">03</span><h2 class="deck-title">Choose a profile by content</h2></div>
+<table class="data-table">
+<thead><tr><th>Strategy</th><th>Boundary signal</th><th>Primary trade-off</th></tr></thead>
+<tbody>
+<tr><td>Structure-aware</td><td>headings, pages, AST</td><td>parser cost vs fidelity</td></tr>
+<tr><td>Recursive</td><td>separator cascade</td><td>robust vs meaning-blind</td></tr>
+<tr><td>Sentence-based</td><td>sentence splitter</td><td>clean units vs variable size</td></tr>
+<tr><td>Semantic</td><td>embedding similarity drop</td><td>coherence vs compute + tuning</td></tr>
+<tr><td>Fixed + overlap</td><td>token count</td><td>simple vs mid-sentence cuts</td></tr>
+</tbody>
+</table>
+<div class="callout info"><strong>Order:</strong> structure-aware if a parser exists → recursive fallback → parent/child → semantic only if evaluation shows topic drift.</div>
+<div class="slide-foot"><span>Tune against recall@k, not vibes</span><span>04 / 07</span></div>
+</section>
+<section class="deck-slide" data-label="Offsets and Profiles" data-speaker-notes="Offsets make citations possible; profile_version makes re-chunking selective.">
+<div class="deck-head"><span class="index">04</span><h2 class="deck-title">Every chunk keeps its coordinates</h2></div>
+<div class="deck-grid grid-2">
+<div class="panel"><h3>Offsets</h3><p>start_offset / end_offset are absolute indices into the source version. The demo asserts each child's slice equals its stored body.</p></div>
+<div class="panel"><h3>Profile version</h3><p>Stored with every chunk. Changing the profile re-chunks only the affected versions instead of mixing chunkings.</p></div>
+<div class="panel"><h3>Heading path</h3><p>"Guide > Deploy" travels with each chunk so retrieval results carry document structure.</p></div>
+<div class="panel"><h3>Normalizer warning</h3><p>Cleaning text must keep a map back to raw offsets or citations break.</p></div>
+</div>
+<div class="callout danger"><strong>Failure mode:</strong> mixing chunks from two profiles in one index — retrieval quality silently degrades.</div>
+<div class="slide-foot"><span>Demo asserts: child text == source slice</span><span>05 / 07</span></div>
+</section>
+<section class="deck-slide" data-label="Evaluation" data-speaker-notes="Close on measuring profiles, not ranking them by reputation.">
+<div class="deck-head"><span class="index">05</span><h2 class="deck-title">Evaluate profiles on a labelled query set</h2></div>
+<div class="deck-grid grid-3">
+<div class="metric"><strong>recall@k</strong><span>answer passage in top k?</span></div>
+<div class="metric"><strong>MRR</strong><span>rank of first correct hit</span></div>
+<div class="metric"><strong>token mean/p95</strong><span>cost and context fit</span></div>
+<div class="metric"><strong>index size</strong><span>storage and latency</span></div>
+<div class="metric"><strong>WindowDiff/Pk</strong><span>vs human boundaries, if labelled</span></div>
+<div class="metric"><strong>prefer cheapest</strong><span>within noise of the best</span></div>
+</div>
+<div class="callout"><strong>Deep dives:</strong> segmentation-chunking-strategies.md · chunking-algorithms-deep-dive.md</div>
+<div class="slide-foot"><span>Never ship a chunking change without an evaluator run</span><span>06 / 07</span></div>
+</section>
+<section class="deck-slide" data-label="Try It" data-speaker-notes="Close on the runnable demo.">
+<div class="deck-head"><span class="index">06</span><h2 class="deck-title">Run the demo (container only)</h2></div>
+<div class="formula">cd examples &amp;&amp; just demo-segmenter &nbsp;·&nbsp; just test-core</div>
+<div class="deck-grid grid-2">
+<div class="panel"><h3>What it shows</h3><p>guide.md → 7 sections + 13 children in Postgres, printed as a tree with token counts and offsets.</p></div>
+<div class="panel"><h3>Read next</h3><p>../components/segmenter.md · ../components/embedder-store.md · ../tracks/text-processing.md</p></div>
+</div>
+<div class="slide-foot"><span>Replay mode, deterministic</span><span>07 / 07</span></div>
+</section>

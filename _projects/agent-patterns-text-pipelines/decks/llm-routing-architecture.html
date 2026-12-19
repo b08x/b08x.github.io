@@ -1,0 +1,79 @@
+---
+layout: deck
+title: "Multi-Provider LLM Routing"
+permalink: /agent-patterns-text-pipelines/decks/llm-routing-architecture/
+back_url: /agent-patterns-text-pipelines/#slide-decks
+back_label: slide decks
+pipeline_slides: true
+---
+<section class="deck-slide cover" data-label="Routing / Cover" data-speaker-notes="Introduce routing as policy plus execution, with provider and model choices treated as configuration.">
+<p class="eyebrow">Inference routing</p>
+<h1 class="deck-title">One request.<br><span class="accent">Several routes.</span></h1>
+<p class="subtitle">Complexity, task intent, SFL features, policy, and quality checks can shape provider selection. The actual route remains an explicit, inspectable decision.</p>
+<div class="deck-meta">architecture view · candidate routing model · 2026-12</div>
+</section>
+<section class="deck-slide" data-label="Decision Inputs" data-speaker-notes="The source view describes complexity and SFL analyzers. Add policy constraints as explicit inputs so routing is not just a semantic preference.">
+<div class="deck-head"><span class="index">01</span><h2 class="deck-title">Routing starts with evidence</h2></div>
+<div class="deck-grid grid-3">
+<article class="panel"><span class="label">Task shape</span><h3>What is being asked?</h3><p>Extraction, classification, synthesis, code, or tool-using reasoning.</p></article>
+<article class="panel"><span class="label">Complexity</span><h3>How much reasoning?</h3><p>Length, structure, ambiguity, technical depth, and dependency count.</p></article>
+<article class="panel"><span class="label">Language function</span><h3>How is meaning organized?</h3><p>Ideational, interpersonal, and textual signals can enrich task classification.</p></article>
+</div>
+<div class="deck-grid grid-2">
+<article class="panel"><h3>Operational constraints</h3><p>Privacy, provider allow-list, latency budget, cost ceiling, context limit, and availability.</p></article>
+<article class="panel"><h3>Quality context</h3><p>Schema contract, confidence threshold, retry budget, and provenance requirement.</p></article>
+</div>
+<div class="slide-foot"><span>Classify, constrain, route</span><span>02 / 06</span></div>
+</section>
+<section class="deck-slide" data-label="Routing Model" data-speaker-notes="Keep the original complexity bands as illustrative only; do not attach current model identifiers or exact cutoffs without verification.">
+<div class="deck-head"><span class="index">02</span><h2 class="deck-title">Route by task class, not by habit</h2></div>
+<div class="flow">
+<div class="flow-node"><span class="node-index">INPUT</span><h3>Request + context</h3><p>Query, file metadata, policy</p></div><span class="flow-arrow">→</span>
+<div class="flow-node"><span class="node-index">ANALYZE</span><h3>Complexity + SFL</h3><p>Signals with confidence</p></div><span class="flow-arrow">→</span>
+<div class="flow-node"><span class="node-index">DECIDE</span><h3>Route policy</h3><p>Model, provider, tool plan</p></div><span class="flow-arrow">→</span>
+<div class="flow-node"><span class="node-index">VALIDATE</span><h3>Contract gate</h3><p>Schema, quality, budget</p></div>
+</div>
+<div class="deck-grid grid-3">
+<div class="panel"><h3>Simple extraction</h3><p>Low-latency prediction path with strict output validation.</p></div>
+<div class="panel"><h3>Analysis</h3><p>Structured reasoning path for multi-part or ambiguous inputs.</p></div>
+<div class="panel"><h3>Tool use</h3><p>Agentic path only when external action or retrieval is required.</p></div>
+</div>
+<div class="callout"><strong>Calibration:</strong> numeric complexity bands in the source diagrams are examples until measured.</div>
+<div class="slide-foot"><span>Decision flow</span><span>03 / 06</span></div>
+</section>
+<section class="deck-slide" data-label="Provider Roles" data-speaker-notes="These are provider families named by the source view, not a verified current availability or model list.">
+<div class="deck-head"><span class="index">03</span><h2 class="deck-title">Provider roles are interchangeable</h2></div>
+<div class="deck-grid grid-3">
+<article class="panel"><span class="label">Native API</span><h3>Mistral Direct</h3><p>Direct provider path where native features, account policy, or latency make it a fit.</p><p class="detail">Re-check model IDs, context, pricing, and availability at implementation time.</p></article>
+<article class="panel"><span class="label">Gateway</span><h3>OpenRouter</h3><p>Multi-provider selection behind a gateway when model choice or fallback matters.</p><p class="detail">Record the effective provider and model for every run.</p></article>
+<article class="panel"><span class="label">Inference endpoint</span><h3>Hugging Face</h3><p>Community or managed inference path for approved models and experiments.</p><p class="detail">Check service limits and output contracts before routing traffic.</p></article>
+</div>
+<div class="formula">route = policy(task, complexity, privacy, latency, budget, provider health)</div>
+<div class="callout info"><strong>Boundary:</strong> provider selection is configuration and policy, not an irreversible branch in the pipeline.</div>
+<div class="slide-foot"><span>Provider catalog is time-sensitive</span><span>04 / 06</span></div>
+</section>
+<section class="deck-slide" data-label="Reasoning and Quality" data-speaker-notes="DSPy modules are execution patterns from the architecture view. Keep reasoning mode separate from provider selection.">
+<div class="deck-head"><span class="index">04</span><h2 class="deck-title">Reasoning mode is a second decision</h2></div>
+<div class="deck-grid grid-3">
+<article class="panel"><span class="label">Predict</span><h3>Direct contract</h3><p>Single pass for bounded extraction or classification.</p></article>
+<article class="panel"><span class="label">Chain of Thought</span><h3>Decomposed analysis</h3><p>Use a structured multi-step program where intermediate checks matter.</p></article>
+<article class="panel"><span class="label">ReAct</span><h3>Tool-enabled loop</h3><p>Use when observation, tool execution, and a follow-up decision are required.</p></article>
+</div>
+<div class="flow">
+<div class="flow-node"><span class="node-index">1</span><h3>Generate</h3><p>Provider + model</p></div><span class="flow-arrow">→</span>
+<div class="flow-node"><span class="node-index">2</span><h3>Validate</h3><p>Schema + quality</p></div><span class="flow-arrow">→</span>
+<div class="flow-node"><span class="node-index">3</span><h3>Accept or retry</h3><p>Budgeted alternative route</p></div>
+</div>
+<div class="callout danger"><strong>Leak:</strong> the old view's 85% consistency cutoff is a proposal, not an evaluated quality gate.</div>
+<div class="slide-foot"><span>Keep policy, model, and reasoning mode distinct</span><span>05 / 06</span></div>
+</section>
+<section class="deck-slide" data-label="Operating Contract" data-speaker-notes="Close with observable and bounded routing decisions.">
+<div class="deck-head"><span class="index">05</span><h2 class="deck-title">Make each route inspectable</h2></div>
+<div class="deck-grid grid-2">
+<div class="panel"><h3>Persist with the run</h3><p>Task class, policy version, selected provider/model, fallback reason, schema result, and latency.</p></div>
+<div class="panel"><h3>Bound retries</h3><p>Use a small retry budget and explicit fallback order. Do not loop indefinitely across providers.</p></div>
+<div class="panel"><h3>Protect constraints</h3><p>Privacy, provider allow-list, and required data residency outrank quality preference.</p></div>
+<div class="panel"><h3>Re-evaluate catalog</h3><p>Model names, context windows, prices, and provider availability change; the old diagram's values are not current evidence.</p></div>
+</div>
+<div class="slide-foot"><span>Routing is policy plus telemetry</span><span>06 / 06</span></div>
+</section>

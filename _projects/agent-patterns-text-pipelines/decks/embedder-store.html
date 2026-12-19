@@ -1,0 +1,82 @@
+---
+layout: deck
+title: "Embedder + Vector Store"
+permalink: /agent-patterns-text-pipelines/decks/embedder-store/
+back_url: /agent-patterns-text-pipelines/#slide-decks
+back_label: slide decks
+pipeline_slides: true
+---
+<section class="deck-slide cover" data-label="Embedder / Cover" data-speaker-notes="Vectors live next to the text, with the model stamped on every row.">
+<p class="eyebrow">Embed and store</p>
+<h1 class="deck-title">One row per chunk:<br><span class="accent">text + vector + model.</span></h1>
+<p class="subtitle">pgvector keeps vectors beside the text and metadata, with model and dimension recorded so incompatible embeddings never share an index.</p>
+<div class="deck-meta">component deck · demo: examples/embedder-store/demo.rb</div>
+</section>
+<section class="deck-slide" data-label="Contract" data-speaker-notes="The store contract: upsert by (source, model); vector carries model and dim.">
+<div class="deck-head"><span class="index">01</span><h2 class="deck-title">The storage contract</h2></div>
+<div class="deck-grid grid-2">
+<article class="panel"><span class="label">Row</span><h3>source, body, model, dim, embedding</h3><p>Text and vector side by side, so a hit can be shown and cited without a second lookup.</p></article>
+<article class="panel"><span class="label">Key</span><h3>UNIQUE (source, model)</h3><p>Re-embedding the same text with the same model is an upsert — the same input must yield the same vector.</p></article>
+</div>
+<div class="flow">
+<div class="flow-node"><span class="node-index">EMBED</span><h3>provider.embed(text)</h3><p>384-dim in the demo</p></div><span class="flow-arrow">→</span>
+<div class="flow-node"><span class="node-index">UPSERT</span><h3>ON CONFLICT (source, model)</h3><p>idempotent</p></div><span class="flow-arrow">→</span>
+<div class="flow-node"><span class="node-index">INDEX</span><h3>HNSW (vector_cosine_ops)</h3><p>ANN search</p></div><span class="flow-arrow">→</span>
+<div class="flow-node"><span class="node-index">QUERY</span><h3>1 - (embedding &lt;=&gt; q)</h3><p>cosine similarity</p></div>
+</div>
+<div class="slide-foot"><span>Postgres + pgvector is the system of record</span><span>02 / 07</span></div>
+</section>
+<section class="deck-slide" data-label="Index Choices" data-speaker-notes="HNSW for query latency, IVFFlat for build cost; quantization shrinks storage at recall cost.">
+<div class="deck-head"><span class="index">02</span><h2 class="deck-title">Choose the index by workload</h2></div>
+<table class="data-table">
+<thead><tr><th>Index / variant</th><th>Strength</th><th>Cost</th></tr></thead>
+<tbody>
+<tr><td>HNSW</td><td>fast ANN queries, tunable ef_search</td><td>slower builds, more memory</td></tr>
+<tr><td>IVFFlat</td><td>cheap to build at scale</td><td>needs training data; recall varies</td></tr>
+<tr><td>int8 / binary quantization</td><td>4–32x smaller vectors</td><td>recall loss to measure</td></tr>
+<tr><td>Exact (no index)</td><td>perfect recall</td><td>O(n) per query — fine only for tiny corpora</td></tr>
+</tbody>
+</table>
+<div class="callout info"><strong>ANN is approximate:</strong> tune ef_search against a labelled query set; never promise exact nearest neighbours.</div>
+<div class="slide-foot"><span>Demo builds HNSW after loading 5 passages</span><span>03 / 07</span></div>
+</section>
+<section class="deck-slide" data-label="Model Invariant" data-speaker-notes="The invariant: incompatible vectors never share an index.">
+<div class="deck-head"><span class="index">03</span><h2 class="deck-title">Never mix models in one index</h2></div>
+<div class="deck-grid grid-2">
+<div class="panel"><h3>Why</h3><p>Cosine similarity is only meaningful between vectors from the same model and dimension. Mixing models silently produces garbage rankings.</p></div>
+<div class="panel"><h3>How</h3><p>Key tables/indexes by (model, dim). On a model upgrade, re-embed into a fresh index and only then switch queries over.</p></div>
+<div class="panel"><h3>Store with every vector</h3><p>model name, model version, dimension — so the lineage store can trace which model produced which embedding.</p></div>
+<div class="panel"><h3>Replay vs live</h3><p>Replay mode embeds with a deterministic hashed bag-of-words (lexical test double). Live mode uses a real embedding model through the same interface.</p></div>
+</div>
+<div class="callout danger"><strong>Failure mode:</strong> keeping old vectors after a model upgrade — similarity degrades silently.</div>
+<div class="slide-foot"><span>model + dim travel with every row</span><span>04 / 07</span></div>
+</section>
+<section class="deck-slide" data-label="Query Demo" data-speaker-notes="The demo runs three queries and prints ranked cosine hits.">
+<div class="deck-head"><span class="index">04</span><h2 class="deck-title">Query: cosine nearest neighbours</h2></div>
+<div class="formula">score = 1 - (embedding &lt;=&gt; query_embedding) &nbsp;·&nbsp; ORDER BY embedding &lt;=&gt; q LIMIT k</div>
+<div class="deck-grid grid-2">
+<div class="panel"><h3>Demo queries</h3><p>"which index speeds up approximate nearest neighbour search?" → p2 (HNSW) on top. Also backup-restore and chunk-size questions.</p></div>
+<div class="panel"><h3>What retrieval adds next</h3><p>Vector search alone misses exact identifiers and paraphrases get fuzzy — the retriever fuses vector + lexical lists.</p></div>
+</div>
+<div class="callout"><strong>Handoff:</strong> retriever-reranker combines this index with full-text search, fuses ranks, and reranks safely.</div>
+<div class="slide-foot"><span>Demo output: score=0.31 p2 on top</span><span>05 / 07</span></div>
+</section>
+<section class="deck-slide" data-label="Failure Modes" data-speaker-notes="Four ways embedding stores fail.">
+<div class="deck-head"><span class="index">05</span><h2 class="deck-title">Failure modes</h2></div>
+<div class="deck-grid grid-2">
+<div class="panel"><h3>Mixed dimensions</h3><p>Queries against a vector(384) index with a vector(768) fail or silently mis-rank.</p></div>
+<div class="panel"><h3>Duplicate re-embedding</h3><p>Without the (source, model) key, re-runs double the table.</p></div>
+<div class="panel"><h3>Stale model</h3><p>Vectors outlive their embedding model after an upgrade.</p></div>
+<div class="panel"><h3> Oversized chunks</h3><p>Texts beyond the model's window produce poor vectors — chunk first.</p></div>
+</div>
+<div class="slide-foot"><span>All four are prevented by the demo's contract</span><span>06 / 07</span></div>
+</section>
+<section class="deck-slide" data-label="Try It" data-speaker-notes="Close on the runnable demo.">
+<div class="deck-head"><span class="index">06</span><h2 class="deck-title">Run the demo (container only)</h2></div>
+<div class="formula">cd examples &amp;&amp; just demo-embedder-store &nbsp;·&nbsp; just test-core</div>
+<div class="deck-grid grid-2">
+<div class="panel"><h3>What it shows</h3><p>5 passages embedded via the provider interface, upserted into pgvector, HNSW-indexed, and queried with ranked cosine scores.</p></div>
+<div class="panel"><h3>Read next</h3><p>../components/embedder-store.md · ../components/retriever-reranker.md · ../tracks/text-processing.md</p></div>
+</div>
+<div class="slide-foot"><span>Replay mode, deterministic</span><span>07 / 07</span></div>
+</section>

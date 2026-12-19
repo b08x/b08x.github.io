@@ -1,0 +1,84 @@
+---
+layout: deck
+title: "Ingester"
+permalink: /agent-patterns-text-pipelines/decks/ingester/
+back_url: /agent-patterns-text-pipelines/#slide-decks
+back_label: slide decks
+pipeline_slides: true
+---
+<section class="deck-slide cover" data-label="Ingester / Cover" data-speaker-notes="Lead with identity and versioning: everything downstream cites bytes, not files.">
+<p class="eyebrow">Versioned ingestion</p>
+<h1 class="deck-title">Identity first.<br><span class="accent">Version every byte.</span></h1>
+<p class="subtitle">The ingester turns files into versioned, provenance-carrying documents so every downstream artifact can cite exact source bytes.</p>
+<div class="deck-meta">component deck · demo: examples/ingester/demo.rb</div>
+</section>
+<section class="deck-slide" data-label="Identity and Version" data-speaker-notes="Path is identity, digest is version. Same bytes means same version; changed bytes add a version.">
+<div class="deck-head"><span class="index">01</span><h2 class="deck-title">Two keys make ingestion idempotent</h2></div>
+<div class="deck-grid grid-2">
+<article class="panel"><span class="label">Identity</span><h3>Stable source identity</h3><p>Relative path or canonical URI. Renames are visible events, not silent overwrites.</p></article>
+<article class="panel"><span class="label">Version</span><h3>Content digest</h3><p>SHA-256 of raw bytes. Re-ingesting unchanged bytes is a no-op; changed bytes add a new version and keep the old.</p></article>
+</div>
+<div class="flow">
+<div class="flow-node"><span class="node-index">READ</span><h3>Raw bytes</h3><p>binread, never lossy text mode</p></div><span class="flow-arrow">→</span>
+<div class="flow-node"><span class="node-index">DIGEST</span><h3>SHA-256</h3><p>version key</p></div><span class="flow-arrow">→</span>
+<div class="flow-node"><span class="node-index">EXTRACT</span><h3>Per-type parser</h3><p>plain text + metadata</p></div><span class="flow-arrow">→</span>
+<div class="flow-node"><span class="node-index">STORE</span><h3>Upsert row</h3><p>(path, version, digest, body)</p></div>
+</div>
+<div class="slide-foot"><span>Same bytes → same version</span><span>02 / 07</span></div>
+</section>
+<section class="deck-slide" data-label="Extractors" data-speaker-notes="One extractor per file kind behind the same contract: [plain_text, metadata].">
+<div class="deck-head"><span class="index">02</span><h2 class="deck-title">Each format gets an extractor behind one contract</h2></div>
+<table class="data-table">
+<thead><tr><th>Kind</th><th>Extractor</th><th>Metadata kept</th></tr></thead>
+<tbody>
+<tr><td>Markdown</td><td>as-is</td><td>title from first heading</td></tr>
+<tr><td>Plain text</td><td>as-is</td><td>—</td></tr>
+<tr><td>CSV</td><td>rows → "col: value" lines</td><td>columns, row count</td></tr>
+<tr><td>JSON</td><td>flattened key paths</td><td>key count</td></tr>
+<tr><td>PDF / HTML / office</td><td>real parser (not in demo)</td><td>pages, offsets, layout</td></tr>
+</tbody>
+</table>
+<div class="callout info"><strong>Contract:</strong> every extractor returns [plain_text, metadata] — or a rejection reason. Parsers never raise into the pipeline.</div>
+<div class="slide-foot"><span>Demo covers md/txt/csv/json</span><span>03 / 07</span></div>
+</section>
+<section class="deck-slide" data-label="Three Passes" data-speaker-notes="The demo runs ingest three times: first, no-change, and after an edit.">
+<div class="deck-head"><span class="index">03</span><h2 class="deck-title">Three passes show the versioning contract</h2></div>
+<div class="stack">
+<div class="card-row"><span class="num">1</span><div><h3>First ingest → new</h3><p>Every supported file gets version 1.</p></div></div>
+<div class="card-row"><span class="num">2</span><div><h3>No change → unchanged</h3><p>Digest matches latest version; nothing written.</p></div></div>
+<div class="card-row"><span class="num">3</span><div><h3>Edit → updated v2</h3><p>New digest adds version 2; version 1 stays queryable.</p></div></div>
+<div class="card-row"><span class="num">4</span><div><h3>Bad input → rejected / unsupported</h3><p>Non-UTF-8, broken JSON, empty body, unknown extension — reported, never silently dropped.</p></div></div>
+</div>
+<div class="slide-foot"><span>Statuses: new / updated / unchanged / rejected / unsupported</span><span>04 / 07</span></div>
+</section>
+<section class="deck-slide" data-label="Failure Modes" data-speaker-notes="The classic ingester failure is silence: unsupported files vanish.">
+<div class="deck-head"><span class="index">04</span><h2 class="deck-title">Report, don't raise; never silently skip</h2></div>
+<div class="deck-grid grid-2">
+<div class="panel"><h3>Rejected with a reason</h3><p>Invalid UTF-8, invalid JSON, empty-after-extraction — each row carries the detail.</p></div>
+<div class="panel"><h3>Unsupported extension</h3><p>No extractor → explicit unsupported status, not a crash.</p></div>
+<div class="panel"><h3>Rename = delete + add</h3><p>With path identity, a rename orphans old versions unless you canonicalise URIs.</p></div>
+<div class="panel"><h3>Downstream anchor</h3><p>Everything cites (source_path, version, digest) — see the lineage store.</p></div>
+</div>
+<div class="callout danger"><strong>Failure mode:</strong> treating a changed file as the same document, destroying reproducibility of every derived artifact.</div>
+<div class="slide-foot"><span>Demo: pass 3 shows updated v2</span><span>05 / 07</span></div>
+</section>
+<section class="deck-slide" data-label="Downstream" data-speaker-notes="Handoff: the segmenter reads versioned rows, never raw files.">
+<div class="deck-head"><span class="index">05</span><h2 class="deck-title">Downstream reads versions, not files</h2></div>
+<div class="flow">
+<div class="flow-node"><span class="node-index">INGEST</span><h3>documents</h3><p>(path, version, digest, body)</p></div><span class="flow-arrow">→</span>
+<div class="flow-node"><span class="node-index">SEGMENT</span><h3>chunks</h3><p>keyed by version</p></div><span class="flow-arrow">→</span>
+<div class="flow-node"><span class="node-index">EMBED</span><h3>vectors</h3><p>keyed by chunk</p></div><span class="flow-arrow">→</span>
+<div class="flow-node"><span class="node-index">CITE</span><h3>source slice</h3><p>version + offsets</p></div>
+</div>
+<div class="callout"><strong>Rule:</strong> a stage reads rows keyed by source version and writes rows keyed by the same version — re-running with the same key is a no-op.</div>
+<div class="slide-foot"><span>Next: segmenter</span><span>06 / 07</span></div>
+</section>
+<section class="deck-slide" data-label="Try It" data-speaker-notes="Close on the runnable demo.">
+<div class="deck-head"><span class="index">06</span><h2 class="deck-title">Run the demo (container only)</h2></div>
+<div class="formula">cd examples &amp;&amp; just demo-ingester &nbsp;·&nbsp; just test-core</div>
+<div class="deck-grid grid-2">
+<div class="panel"><h3>What it shows</h3><p>Mixed directory (md/txt/csv/json/bin) ingested in three passes with per-file statuses and a current-documents table.</p></div>
+<div class="panel"><h3>Read next</h3><p>Component page: ../components/ingester.md · Segmenter: ../components/segmenter.md · Track: ../tracks/text-processing.md</p></div>
+</div>
+<div class="slide-foot"><span>Replay mode, deterministic</span><span>07 / 07</span></div>
+</section>
