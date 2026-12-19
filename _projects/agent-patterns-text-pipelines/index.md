@@ -12,7 +12,52 @@ links:
 
 ## Problem
 
-Designing LLM agent systems means stitching together a lot of interlocking pieces: ingestion, segmentation, embedding, retrieval, orchestration, verification, tool interfaces, lineage, and quality gates — each with its own shape and tradeoffs, and no single place to see how a change to one ripples into the rest. This guide is that single place: a practical, component-by-component walkthrough with runnable demos.
+<div class="v-tabs" role="tablist" aria-label="Guide sections">
+  <button type="button" role="tab" aria-selected="true" aria-controls="v-panel-overview" id="v-tab-overview" data-v-tab="overview">Overview &amp; Tracks</button>
+  <button type="button" role="tab" aria-selected="false" aria-controls="v-panel-spine" id="v-tab-spine" data-v-tab="spine">14-Component Spine</button>
+  <button type="button" role="tab" aria-selected="false" aria-controls="v-panel-decks" id="v-tab-decks" data-v-tab="decks">Slide Decks</button>
+</div>
+
+<div id="v-panel-overview" role="tabpanel" aria-labelledby="v-tab-overview" data-v-panel="overview">
+  <p>Designing LLM agent systems means stitching together a lot of interlocking pieces: ingestion, segmentation, embedding, retrieval, orchestration, verification, tool interfaces, lineage, and quality gates. This guide is a practical, component-by-component walkthrough with runnable demos.</p>
+  <ul>
+    <li><strong>Agent Patterns:</strong> Orchestration, routing, verification, blueprint-first generation, quality gates, command-driven workflows.</li>
+    <li><strong>Text Processing:</strong> Ingestion, segmentation, normalization, annotation, embedding, retrieval, lineage.</li>
+  </ul>
+</div>
+
+<div id="v-panel-spine" role="tabpanel" aria-labelledby="v-tab-spine" data-v-panel="spine" hidden>
+  <p><strong>Core (1–7):</strong> Ingester, Segmenter / Chunker, Embedder + vector store, Retriever + Reranker, Orchestrator, Verifier, Tool / LLM provider interface.</p>
+  <p><strong>Supporting (8–14):</strong> Normalizer, Annotator, Lineage / State store, Evaluator, Router, Blueprint library, Quality gate.</p>
+</div>
+
+<div id="v-panel-decks" role="tabpanel" aria-labelledby="v-tab-decks" data-v-panel="decks" hidden>
+  <ul>
+    <li><a href="/agent-patterns-text-pipelines/decks/ingester/">Ingester</a> · <a href="/agent-patterns-text-pipelines/decks/segmenter/">Segmenter</a> · <a href="/agent-patterns-text-pipelines/decks/embedder-store/">Embedder + Vector Store</a></li>
+    <li><a href="/agent-patterns-text-pipelines/decks/retriever-reranker/">Retriever + Reranker</a> · <a href="/agent-patterns-text-pipelines/decks/orchestrator/">Orchestrator</a> · <a href="/agent-patterns-text-pipelines/decks/verifier/">Verifier</a> · <a href="/agent-patterns-text-pipelines/decks/provider-interface/">Provider Interface</a></li>
+    <li><a href="/agent-patterns-text-pipelines/decks/nlp-pipeline-architecture/">NLP Pipeline Architecture</a> · <a href="/agent-patterns-text-pipelines/decks/data-flow-architecture/">Data Flow</a> · <a href="/agent-patterns-text-pipelines/decks/segmentation-architecture/">Segmentation</a> · <a href="/agent-patterns-text-pipelines/decks/chunking-algorithms/">Chunking Algorithms</a> · <a href="/agent-patterns-text-pipelines/decks/llm-routing-architecture/">Multi-Provider Routing</a></li>
+  </ul>
+</div>
+
+<style>
+  .v-tabs { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-4); border-bottom: var(--border-width) solid var(--border); padding-bottom: var(--space-2); }
+  .v-tabs button { font-family: var(--font-code); font-size: var(--text-xs); padding: var(--space-2) var(--space-3); border: var(--border-width) solid var(--border-2); border-radius: var(--radius-sm); background: var(--surface); color: var(--text-2); cursor: pointer; }
+  .v-tabs button[aria-selected="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--heading); font-weight: var(--weight-bold); }
+</style>
+
+<script>
+  document.querySelectorAll('[data-v-tab]').forEach(function (tab) {
+    tab.addEventListener('click', function () {
+      var target = tab.getAttribute('data-v-tab');
+      document.querySelectorAll('[data-v-tab]').forEach(function (t) {
+        t.setAttribute('aria-selected', String(t.getAttribute('data-v-tab') === target));
+      });
+      document.querySelectorAll('[data-v-panel]').forEach(function (p) {
+        p.hidden = p.getAttribute('data-v-panel') !== target;
+      });
+    });
+  });
+</script>
 
 ## Approach
 

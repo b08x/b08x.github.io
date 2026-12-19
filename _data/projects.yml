@@ -72,3 +72,13 @@
   year: "2026"
   tags: [ruby, agents, rag, text-processing]
   card: true
+
+- title: "NotebookLM Backend Context"
+  description: "Interactive architecture dashboard and template knowledge base for NotebookLM backend context."
+  url: /projects/notebooklm-backend-context/
+  external: false
+  badge: "dashboard"
+  badge_class: "badge-blue"
+  year: "2026"
+  tags: [notebooklm, architecture, knowledge-base]
+  card: true

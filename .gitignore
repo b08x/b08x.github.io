@@ -64,3 +64,4 @@ build-iPhoneSimulator/
 
 .agents/
 .codemap/
+node_modules/

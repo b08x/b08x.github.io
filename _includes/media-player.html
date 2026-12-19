@@ -1,0 +1,251 @@
+{% comment %}
+  Interactive Audio/Video Player with Synchronized Subtitles
+  Usage:
+    {% include media-player.html
+       type="video"
+       src="/assets/media/demo.mp4"
+       captions="/assets/media/demo.vtt"
+       title="Architecture Walkthrough"
+       poster="/assets/media/demo-poster.jpg" %}
+{% endcomment %}
+{% assign player_id = include.id | default: include.src | slugify %}
+<figure class="fn-media" data-fn-media id="media-{{ player_id }}">
+  {% if include.title %}
+  <figcaption class="fn-media-hd">
+    <span class="fn-media-title">{{ include.title }}</span>
+    {% if include.captions %}
+    <button type="button" class="fn-media-follow" data-fn-follow aria-pressed="true">Follow</button>
+    {% endif %}
+  </figcaption>
+  {% endif %}
+
+  <div class="fn-media-stage">
+    {% if include.type == "audio" %}
+    <audio controls preload="metadata" crossorigin="anonymous" data-fn-el>
+      <source src="{{ include.src | relative_url }}">
+      {% if include.captions %}
+      <track kind="subtitles" src="{{ include.captions | relative_url }}" srclang="en" label="English" default>
+      {% endif %}
+    </audio>
+    {% else %}
+    <video controls preload="metadata" playsinline crossorigin="anonymous" data-fn-el{% if include.poster %} poster="{{ include.poster | relative_url }}"{% endif %}>
+      <source src="{{ include.src | relative_url }}">
+      {% if include.captions %}
+      <track kind="subtitles" src="{{ include.captions | relative_url }}" srclang="en" label="English" default>
+      {% endif %}
+    </video>
+    {% endif %}
+  </div>
+
+  {% if include.captions %}
+  <div class="fn-transcript" role="region" aria-label="Interactive transcript" data-fn-transcript>
+    <p class="fn-transcript-empty">Loading transcript…</p>
+  </div>
+  {% endif %}
+</figure>
+
+<style>
+  .fn-media {
+    margin: var(--space-6) 0;
+    background: var(--card);
+    border: var(--border-width) solid var(--border);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+  }
+
+  .fn-media-hd {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    border-bottom: var(--border-width) solid var(--border);
+    background: var(--surface);
+  }
+
+  .fn-media-title {
+    font-family: var(--font-code);
+    font-size: var(--text-xs);
+    font-weight: var(--weight-bold);
+    letter-spacing: var(--tracking-wider);
+    text-transform: uppercase;
+    color: var(--foreground);
+  }
+
+  .fn-media-follow {
+    font-family: var(--font-code);
+    font-size: var(--text-xs);
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-sm);
+    border: var(--border-width) solid var(--border-2);
+    background: var(--card);
+    color: var(--text-2);
+    cursor: pointer;
+  }
+
+  .fn-media-follow[aria-pressed="true"] {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--heading);
+  }
+
+  .fn-media-stage video,
+  .fn-media-stage audio {
+    display: block;
+    width: 100%;
+    background: var(--bg-code);
+  }
+
+  .fn-transcript {
+    max-height: 260px;
+    overflow-y: auto;
+    border-top: var(--border-width) solid var(--border);
+    padding: var(--space-2);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+
+  .fn-transcript-empty {
+    margin: 0;
+    padding: var(--space-3);
+    font-family: var(--font-code);
+    font-size: var(--text-xs);
+    color: var(--muted);
+  }
+
+  .fn-cue {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: var(--space-3);
+    align-items: baseline;
+    width: 100%;
+    text-align: left;
+    padding: var(--space-2) var(--space-3);
+    border: 0;
+    border-left: var(--border-accent) solid transparent;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text-2);
+    font-family: var(--font-body);
+    font-size: var(--text-sm);
+    line-height: var(--leading-normal);
+    cursor: pointer;
+  }
+
+  .fn-cue:hover {
+    background: var(--surface);
+    color: var(--foreground);
+  }
+
+  .fn-cue[aria-current="true"] {
+    border-left-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--foreground);
+  }
+
+  .fn-cue-time {
+    font-family: var(--font-code);
+    font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .fn-cue[aria-current="true"] .fn-cue-time {
+    color: var(--heading);
+    font-weight: var(--weight-bold);
+  }
+</style>
+
+<script>
+  (function () {
+    if (window.__fnMediaInit) return;
+    window.__fnMediaInit = true;
+
+    function fmtTime(sec) {
+      var m = Math.floor(sec / 60);
+      var s = Math.floor(sec % 60);
+      return m + ':' + (s < 10 ? '0' : '') + s;
+    }
+
+    function initPlayer(root) {
+      var media = root.querySelector('[data-fn-el]');
+      var box = root.querySelector('[data-fn-transcript]');
+      var followBtn = root.querySelector('[data-fn-follow]');
+      if (!media || !box) return;
+
+      var follow = true;
+      var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (followBtn) {
+        followBtn.addEventListener('click', function () {
+          follow = !follow;
+          followBtn.setAttribute('aria-pressed', String(follow));
+        });
+      }
+
+      var track = media.textTracks && media.textTracks[0];
+      if (!track) {
+        box.innerHTML = '<p class="fn-transcript-empty">No subtitle track available.</p>';
+        return;
+      }
+      track.mode = 'hidden';
+
+      function renderCues() {
+        var cues = track.cues;
+        if (!cues || !cues.length) return;
+        box.innerHTML = '';
+        for (var i = 0; i < cues.length; i++) {
+          (function (cue) {
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'fn-cue';
+            btn.dataset.start = cue.startTime;
+            btn.dataset.end = cue.endTime;
+
+            var timeSpan = document.createElement('span');
+            timeSpan.className = 'fn-cue-time';
+            timeSpan.textContent = fmtTime(cue.startTime);
+
+            var textSpan = document.createElement('span');
+            textSpan.textContent = cue.text;
+
+            btn.appendChild(timeSpan);
+            btn.appendChild(textSpan);
+            btn.addEventListener('click', function () {
+              media.currentTime = cue.startTime;
+              if (media.paused) media.play();
+            });
+            box.appendChild(btn);
+          })(cues[i]);
+        }
+      }
+
+      if (track.cues && track.cues.length) {
+        renderCues();
+      } else {
+        var trackEl = media.querySelector('track');
+        if (trackEl) trackEl.addEventListener('load', renderCues);
+      }
+
+      track.addEventListener('cuechange', function () {
+        var active = track.activeCues && track.activeCues[0];
+        var buttons = box.querySelectorAll('.fn-cue');
+        for (var i = 0; i < buttons.length; i++) {
+          var btn = buttons[i];
+          var isMatch = active && Number(btn.dataset.start) === active.startTime;
+          if (isMatch) {
+            btn.setAttribute('aria-current', 'true');
+            if (follow) {
+              btn.scrollIntoView({ block: 'nearest', behavior: reducedMotion ? 'auto' : 'smooth' });
+            }
+          } else {
+            btn.removeAttribute('aria-current');
+          }
+        }
+      });
+    }
+
+    document.querySelectorAll('[data-fn-media]').forEach(initPlayer);
+  })();
+</script>

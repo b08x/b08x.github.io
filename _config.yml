@@ -103,6 +103,10 @@ exclude:
   - .tool-versions
   - .mcp.json
   - goals
+  - islands
+  - node_modules
+  - package.json
+  - pnpm-lock.yaml
 
 # Explicit, without :categories — "pretty" expands to
 # /:categories/:year/:month/:day/:title/, which would move every post's URL
