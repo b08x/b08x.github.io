@@ -4,6 +4,12 @@ title: "What Might Be Expected"
 permalink: /about/
 kicker: About
 lede: "context..."
+intersections:
+  - linguistics
+  - philosophy
+  - psychology
+  - linux
+  - llm tooling
 career:
   - years: "2024–Present"
     role: "Senior Something Engineer"
@@ -35,6 +41,4 @@ Well, as far myself, uhh,  I'm a regular human person. Who's now classified as a
 
 Most recently, my focus has been on the intersection of that sort of work combined with the, I suppose, experimental endeavor of integrating, reliably integrating, large language model based applications into support and back-end tooling workflows.
 
-When my brain isn't over encumbered by all of that, I mostly enjoy spending time with my partner, Ann, discussing various non sequitur philosophies, nerding out on Marvel storylines, testing her fantastic herbal concoctions, swapping technical troubleshooting horror stories and thinking of ways to better help people whose primary focus isn't the information technology itself... 
-
-[Personas](/about/personas)
+When my brain isn't over encumbered by all of that, I mostly enjoy spending time with my partner, Ann, discussing various non sequitur philosophies, nerding out on Marvel storylines, testing her fantastic herbal concoctions, swapping technical troubleshooting horror stories and thinking of ways to better help people whose primary focus isn't the information technology itself...

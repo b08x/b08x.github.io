@@ -2,55 +2,204 @@
 layout: notes
 ---
 <style>
-  /* ── Home layout ──
-     Ported structure: an sr-only page heading over a two-column
-     grid — an entry list (date/tags meta beside title + lede) in
-     the main column, project cards in the side rail. Section
-     heads pair an uppercase kicker with an optional "all →" link.
-     Colours are Field Note tokens; the marker hues are the kicker
-     (ochre) and the card spec line (rust). All scoped to .home. */
+  /* ── Band 1: Latest Audio Overview & Workbench Tour ── */
+  .home-showcase {
+    padding: var(--space-5);
+    margin-bottom: var(--space-6);
+    background: var(--card);
+    border: var(--border-width) solid var(--border);
+    border-radius: var(--radius-lg);
+  }
 
-  /* ── Grid ── single column until 900px, the breakpoint the
-     site already uses for .post-layout and .about-grid ── */
-  .home-grid {
+  .hs-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-3);
+    padding-bottom: var(--space-4);
+    margin-bottom: var(--space-4);
+    border-bottom: var(--border-width) solid var(--border);
+  }
+
+  .hs-kicker {
+    display: block;
+    margin-bottom: 2px;
+    font-family: var(--font-code);
+    font-size: var(--text-2xs);
+    letter-spacing: var(--tracking-wider);
+    text-transform: uppercase;
+    color: var(--rust);
+  }
+
+  .hs-title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: var(--text-lg);
+    font-weight: var(--weight-semibold);
+    color: var(--foreground);
+  }
+
+  .hs-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .hs-tab {
+    padding: 5px 10px;
+    border-radius: var(--radius-sm);
+    border: var(--border-width) solid var(--border-2);
+    background: var(--surface);
+    color: var(--text-2);
+    font-family: var(--font-code);
+    font-size: var(--text-xs);
+    cursor: pointer;
+  }
+
+  .hs-tab[aria-selected="true"] {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--heading);
+    font-weight: var(--weight-bold);
+  }
+
+  .hs-body {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-6);
-    align-items: start;
+    gap: var(--space-4);
+    align-items: stretch;
   }
 
-  /* ── Optional body lede ── renders only when index.md carries
-     actual body copy; the front-matter-only page emits nothing ── */
-  .home-lede {
-    font-family: var(--font-body);
-    font-size: var(--text-md);
+  @media (min-width: 900px) {
+    .hs-body { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); }
+  }
+
+  .hs-pane {
+    display: flex;
+    flex-direction: column;
+    padding: var(--space-4);
+    background: var(--background);
+    border: var(--border-width) solid var(--border);
+    border-radius: var(--radius-md);
+  }
+
+  .hs-pane-hd {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-2);
+    margin-bottom: var(--space-3);
+    padding-bottom: var(--space-2);
+    border-bottom: var(--border-width) solid var(--border);
+    font-family: var(--font-code);
+    font-size: var(--text-2xs);
+    letter-spacing: var(--tracking-wider);
+    text-transform: uppercase;
+    color: var(--rust);
+  }
+
+  .hs-pane-time { color: var(--muted); font-variant-numeric: tabular-nums; }
+
+  .hs-dialogue { display: flex; flex-direction: column; gap: var(--space-3); }
+
+  .hs-line-speaker {
+    display: block;
+    margin-bottom: 2px;
+    font-family: var(--font-code);
+    font-size: var(--text-xs);
+    color: var(--rust);
+  }
+
+  .hs-line-text {
+    margin: 0;
+    font-family: var(--font-code);
+    font-size: var(--text-xs);
     line-height: var(--leading-normal);
+    color: var(--foreground);
+  }
+
+  .hs-audio-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: var(--space-3);
+  }
+
+  .hs-status-pill {
+    padding: 2px 8px;
+    border-radius: var(--radius-xs);
+    border: var(--border-width) solid var(--border-2);
+    background: var(--surface);
+    font-family: var(--font-code);
+    font-size: var(--text-2xs);
     color: var(--text-2);
-    max-width: var(--measure-prose);
-    margin: 0 0 var(--space-6);
   }
 
-  .home-main {
+  .hs-audio-row {
     display: flex;
-    flex-direction: column;
-    gap: var(--space-8);
-    min-width: 0;
+    align-items: center;
+    gap: var(--space-3);
+    margin: auto 0 var(--space-2);
+    padding-top: var(--space-4);
   }
 
-  .home-rail {
+  .hs-play {
+    width: 38px;
+    height: 38px;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-md);
+    border: 0;
+    background: var(--accent);
+    color: var(--badge-text);
+    cursor: pointer;
+  }
+
+  .hs-wave {
+    flex: 1;
+    height: 36px;
     display: flex;
-    flex-direction: column;
-    min-width: 0;
+    align-items: center;
+    gap: 3px;
+    padding: 0 var(--space-2);
+    background: var(--surface);
+    border: var(--border-width) solid var(--border);
+    border-radius: var(--radius-sm);
   }
 
-  /* ── Section head ── kicker left, "all →" link right ── */
+  .hs-bar {
+    flex: 1;
+    border-radius: 2px;
+    background: var(--dim);
+  }
+
+  .hs-bar.is-on { background: var(--foreground); }
+
+  .hs-audio-times {
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--font-code);
+    font-size: var(--text-2xs);
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+  }
+
+  /* ── Shared Section Header ── */
+  .home-sec { margin-bottom: var(--space-6); }
+  .home-sec:last-child { margin-bottom: 0; }
+
   .home-sec-hd {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
     justify-content: space-between;
     gap: var(--space-3);
+    padding-top: var(--space-4);
     margin-bottom: var(--space-4);
+    border-top: var(--border-width) solid var(--border);
   }
 
   .home-kicker {
@@ -70,120 +219,89 @@ layout: notes
     text-decoration: none;
     white-space: nowrap;
   }
-
   .home-sec-l:hover { color: var(--cyan-hi); }
 
-  /* ── Entry list ── the list itself is the query context: the
-     meta column appears when THIS column is wide enough, not
-     when the viewport is, so the row keeps its proportions
-     whether it sits in the 2fr column or the full stacked width.
-     Degrades to a stacked row where container queries are
-     unsupported. ── */
+  /* ── Band 2: Notes (2-column horizontal row) ── */
   .entries {
-    container-type: inline-size;
     list-style: none;
     margin: 0;
     padding: 0;
-    border-top: var(--border-width) solid var(--border);
-  }
-
-  .entry {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    row-gap: var(--space-2);
-    padding-block: clamp(var(--space-5), 1.8vw, var(--space-6));
-    border-bottom: var(--border-width) solid var(--border);
+    gap: var(--space-5);
+  }
+
+  @media (min-width: 760px) {
+    .entries {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0;
+    }
+    .entry {
+      padding-inline-end: var(--space-5);
+    }
+    .entry + .entry {
+      padding-inline-start: var(--space-5);
+      padding-inline-end: 0;
+      border-inline-start: var(--border-width) solid var(--border);
+    }
   }
 
   .entry-meta {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
-    column-gap: var(--space-4);
-    row-gap: var(--space-1);
+    align-items: center;
+    gap: var(--space-2);
+    margin-bottom: var(--space-2);
     font-family: var(--font-code);
     font-size: var(--text-xs);
     color: var(--muted);
-    min-width: 0;
   }
-
-  /* Base rules first — the container block below must come later
-     to win the ties at equal specificity. */
-  @container (min-width: 600px) {
-    .entry {
-      grid-template-columns: clamp(150px, 18cqi, 230px) minmax(0, 1fr);
-      column-gap: clamp(var(--space-5), 3cqi, var(--space-8));
-    }
-
-    .entry-meta {
-      flex-direction: column;
-      align-items: flex-start;
-      gap: var(--space-2);
-      padding-top: var(--space-2);
-    }
-  }
-
-  .entry-date,
-  .entry-time { white-space: nowrap; }
 
   .entry-title {
-    font-family: var(--font-display);
-    font-size: clamp(1.35rem, 1.7vw, 2rem);
-    font-weight: var(--weight-bold);
-    line-height: 1.12;
-    letter-spacing: var(--tracking-tight);
-    color: var(--foreground);
     margin: 0 0 var(--space-2);
-    text-wrap: balance;
-  }
-
-  .entry-title a {
-    color: inherit;
-    text-decoration: none;
+    font-family: var(--font-display);
+    font-size: var(--text-lg);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-snug);
   }
 
   .entry-title a:hover { color: var(--accent); }
 
   .entry-blurb {
-    font-family: var(--font-body);
-    font-size: var(--text-md);
-    line-height: var(--leading-normal);
-    color: var(--muted);
-    max-width: var(--measure-prose);
     margin: 0;
-    text-wrap: pretty;
+    font-size: var(--text-sm);
+    color: var(--text-2);
+    line-height: var(--leading-normal);
   }
 
-  /* ── Project cards (side rail) ── one recipe, both states ── */
+  /* ── Band 3: Projects (4-up horizontal card row) ── */
   .home-pgrid {
     display: grid;
-    gap: clamp(var(--space-4), 1.4vw, var(--space-6));
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+    gap: var(--space-3);
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
   }
 
   .pc {
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
-    padding: var(--space-5);
+    gap: var(--space-1);
+    padding: var(--space-4);
     background: var(--card);
     border: var(--border-width) solid var(--border);
-    border-radius: var(--radius-lg);
+    border-radius: var(--radius-md);
     color: var(--foreground);
     text-decoration: none;
-    transition: background var(--transition-fast), border-color var(--transition-fast),
-                color var(--transition-fast);
+    transition: border-color var(--transition-fast);
   }
+  .pc:hover { border-color: var(--accent); }
+  .pc:hover .pc-name { color: var(--accent); }
 
   .pc-name {
     font-family: var(--font-code);
-    font-size: var(--text-lg);
+    font-size: var(--text-base);
     font-weight: var(--weight-semibold);
-    letter-spacing: var(--tracking-tight);
     color: var(--foreground);
   }
-
-  .pc:hover .pc-name { color: var(--accent); }
 
   .pc-meta {
     font-family: var(--font-code);
@@ -192,67 +310,145 @@ layout: notes
   }
 
   .pc-desc {
-    font-family: var(--font-body);
-    font-size: var(--text-sm);
+    font-size: var(--text-xs);
     line-height: var(--leading-normal);
     color: var(--muted);
     margin: 0;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
   }
 
   .pc-url {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
     margin-top: auto;
     padding-top: var(--space-2);
     font-family: var(--font-code);
-    font-size: var(--text-xs);
+    font-size: var(--text-2xs);
     color: var(--dim);
     overflow-wrap: anywhere;
-  }
-
-  /* ── Two columns, once the rail can hold a card ── */
-  @media (min-width: 900px) {
-    .home-grid {
-      grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);
-      gap: var(--space-8);
-    }
-  }
-
-  @media (max-width: 700px) {
-    .home-sec-hd { margin-bottom: var(--space-3); }
-    .entry { padding-block: var(--space-5); }
-    .pc { padding: var(--space-4) 18px; }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .pc { transition: none; }
   }
 </style>
 
 <div class="home">
   <h1 class="sr-only">{{ page.title }}</h1>
 
-  {% assign home_body = content | strip %}
-  {% if home_body != '' %}
-  <div class="home-lede">{{ home_body }}</div>
+  <!-- Band 1: Latest Audio Overview -->
+  <section class="home-showcase" aria-labelledby="hs-title">
+    <div class="hs-head">
+      <div>
+        <span class="hs-kicker">Listen &amp; Watch</span>
+        <h2 id="hs-title" class="hs-title">Latest audio overview and workbench tour</h2>
+      </div>
+      <div class="hs-tabs" role="tablist" aria-label="Media view">
+        <button type="button" role="tab" class="hs-tab" aria-selected="true" data-hs-tab="audio">Audio Overview</button>
+        <button type="button" role="tab" class="hs-tab" aria-selected="false" data-hs-tab="video">Video Walkthrough</button>
+        <button type="button" role="tab" class="hs-tab" aria-selected="false" data-hs-tab="citations">Graph &amp; Citations</button>
+      </div>
+    </div>
+
+    <div class="hs-body">
+      <div class="hs-pane">
+        <div class="hs-pane-hd">
+          <span>Grounded Transcript</span>
+          <span class="hs-pane-time">2 citations</span>
+        </div>
+
+        <div class="hs-dialogue" data-hs-panel="audio">
+          <div>
+            <span class="hs-line-speaker">Lem:</span>
+            <p class="hs-line-text">Look at Weizenbaum’s 1966 transcript—people projected intent onto a 200-line pattern matcher before any statistical weights existed.</p>
+          </div>
+          <div>
+            <span class="hs-line-speaker">Sem:</span>
+            <p class="hs-line-text">And Nabokov’s Kinbote makes the exact same move in Pale Fire. Our note separates linguistic fluency from verified evidence.</p>
+          </div>
+        </div>
+
+        <div class="hs-dialogue" data-hs-panel="video" hidden>
+          <div>
+            <span class="hs-line-speaker">Workbench Tour:</span>
+            <p class="hs-line-text">Walkthrough of the NotebookLM 4-Mode Router, Core Chassis budget meter, and SFL clause annotation pipeline.</p>
+          </div>
+        </div>
+
+        <div class="hs-dialogue" data-hs-panel="citations" hidden>
+          <div>
+            <span class="hs-line-speaker">Primary Sources:</span>
+            <p class="hs-line-text">eliza-1966.pdf (p.36) · pale-fire.md (§1) · pgvector-hnsw.md (benchmark log).</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="hs-pane">
+        <div class="hs-audio-meta">
+          <div>
+            <span class="hs-kicker">Episode 11 · Dual-Host Audio Overview</span>
+            <strong style="font-size: var(--text-md);">On the Appearance of Sentience (1966–2026)</strong>
+            <p style="margin: 4px 0 0; font-size: var(--text-xs); color: var(--muted);">
+              Hosts: Lem (skeptical engineer) &amp; Sem (discourse analyst)
+            </p>
+          </div>
+          <span class="hs-status-pill" data-hs-status>Paused</span>
+        </div>
+
+        <div class="hs-audio-row">
+          <button type="button" class="hs-play" aria-label="Play or pause grounded audio" data-hs-play-toggle>▶</button>
+          <div class="hs-wave" aria-hidden="true">
+            <span class="hs-bar is-on" style="height: 45%"></span>
+            <span class="hs-bar is-on" style="height: 75%"></span>
+            <span class="hs-bar is-on" style="height: 95%"></span>
+            <span class="hs-bar is-on" style="height: 60%"></span>
+            <span class="hs-bar is-on" style="height: 80%"></span>
+            <span class="hs-bar" style="height: 55%"></span>
+            <span class="hs-bar" style="height: 85%"></span>
+            <span class="hs-bar" style="height: 50%"></span>
+            <span class="hs-bar" style="height: 65%"></span>
+            <span class="hs-bar" style="height: 40%"></span>
+            <span class="hs-bar" style="height: 70%"></span>
+            <span class="hs-bar" style="height: 35%"></span>
+          </div>
+        </div>
+
+        <div class="hs-audio-times">
+          <span>01:14</span>
+          <span>04:18</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Band 2: Notes -->
+  {% assign notes = site.notes | sort: "title" %}
+  {% if notes.size > 0 %}
+    {% include home/entries.html kicker="Notes" items=notes kind="note" %}
   {% endif %}
 
-  <div class="home-grid">
-    <div class="home-main">
-      {% assign posts = paginator.posts | default: site.posts %}
-      {% if posts.size > 0 %}
-        {% include home/entries.html kicker="Writing" items=posts kind="post" paginate=true %}
-      {% endif %}
-
-      {% assign notes = site.notes | sort: "title" %}
-      {% if notes.size > 0 %}
-        {% include home/entries.html kicker="Notes" items=notes kind="note" %}
-      {% endif %}
-    </div>
-
-    <div class="home-rail">
-      {% include home/projects.html %}
-    </div>
-  </div>
+  <!-- Band 3: Projects -->
+  {% include home/projects.html %}
 </div>
+
+<script>
+  (function () {
+    document.querySelectorAll('[data-hs-tab]').forEach(function (tab) {
+      tab.addEventListener('click', function () {
+        var target = tab.getAttribute('data-hs-tab');
+        document.querySelectorAll('[data-hs-tab]').forEach(function (t) {
+          t.setAttribute('aria-selected', String(t.getAttribute('data-hs-tab') === target));
+        });
+        document.querySelectorAll('[data-hs-panel]').forEach(function (p) {
+          p.hidden = p.getAttribute('data-hs-panel') !== target;
+        });
+      });
+    });
+
+    var playing = false;
+    var statusEl = document.querySelector('[data-hs-status]');
+    document.querySelectorAll('[data-hs-play-toggle]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        playing = !playing;
+        if (statusEl) statusEl.textContent = playing ? 'Playing' : 'Paused';
+      });
+    });
+  })();
+</script>

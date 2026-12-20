@@ -1,82 +1,126 @@
 ---
 layout: notes
 ---
-{%- comment -%}
-  Project profile: article column on the left, a sticky rail on the right
-  with an info card (name, status, tags, facts, links, copyable repo) and the
-  Contents list. Front matter used: title, description, status, timeframe,
-  tags, links (label/url/internal), repo (repository web URL — defaults to
-  the first external link), fork_of (name + url — renders the fork badge),
-  image, image_alt, icon, toc.
-{%- endcomment -%}
 {%- assign primary = nil -%}
 {%- for link in page.links -%}
   {%- unless link.internal -%}{%- unless primary -%}{%- assign primary = link -%}{%- endunless -%}{%- endunless -%}
 {%- endfor -%}
-{%- comment -%}
-  repo_url — the repository link rendered as a web URL in the rail: an
-  explicit `repo:` in front matter wins, else the first external link
-  (the conventional repo entry). Used by the repository row and the
-  copy field; the links loop below skips whichever link it covers.
-{%- endcomment -%}
 {%- assign repo_url = page.repo | default: primary.url -%}
-{%- assign words = page.title | split: ' ' -%}
-{%- assign initials = words[0] | slice: 0, 1 | append: words[1] | upcase | truncate: 2, '' -%}
 <style>
   {% include detail-frame.html %}
 
-  .detail .post-title { margin-bottom: 28px; }
-
-  /* Summary: the one-line pitch, boxed above the body. */
-  .project-summary {
-    margin: 0 0 36px;
-    padding: 20px 24px 22px;
-    background: var(--surface);
-    border: var(--border-width) solid var(--border);
-    border-radius: var(--radius-md);
+  .pj-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-6);
+    align-items: start;
   }
 
-  .project-summary-label {
-    display: block;
-    margin-bottom: 8px;
+  @media (min-width: 900px) {
+    .pj-layout {
+      grid-template-columns: minmax(280px, 380px) minmax(0, 1fr);
+    }
+    .pj-rail {
+      position: sticky;
+      top: calc(var(--header-h) + var(--space-4));
+    }
+  }
+
+  .pj-rail {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-width: 0;
+  }
+
+  .pj-card {
+    padding: var(--space-5);
+    background: var(--card);
+    border: var(--border-width) solid var(--border);
+    border-radius: var(--radius-lg);
+  }
+
+  .pj-card-top {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-2);
+    margin-bottom: var(--space-3);
+  }
+
+  .pj-crumbs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
     font-family: var(--font-code);
-    font-size: 11px;
-    font-weight: var(--weight-bold);
+    font-size: var(--text-2xs);
     letter-spacing: var(--tracking-wider);
     text-transform: uppercase;
+    color: var(--rust);
+  }
+  .pj-crumbs a { color: var(--rust); text-decoration: none; }
+  .pj-crumbs a:hover { color: var(--foreground); }
+
+  .pj-badge {
+    padding: 2px 8px;
+    border: var(--border-width) solid var(--border-2);
+    border-radius: var(--radius-xs);
+    background: var(--surface);
+    font-family: var(--font-code);
+    font-size: var(--text-2xs);
     color: var(--text-2);
   }
 
-  .project-summary p { font-size: 1.125rem; line-height: 1.6; color: var(--foreground); }
-
-  .project-hero-image {
-    width: 100%;
-    aspect-ratio: 16 / 7;
-    margin: 0 0 36px;
-    border-radius: var(--radius-lg);
-    border: var(--border-width) solid var(--border);
-    overflow: hidden;
-    background: var(--surface);
-  }
-
-  .project-hero-image img { display: block; width: 100%; height: 100%; object-fit: cover; }
-
-  .detail .post-content { font-size: 1.0625rem; line-height: 1.7; max-width: 46rem; }
-  .detail .post-content h2 {
-    font-size: 2rem;
-    letter-spacing: -0.02em;
+  .pj-title {
+    margin: 0 0 var(--space-3);
+    font-family: var(--font-display);
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: var(--weight-bold);
+    line-height: 1.12;
+    letter-spacing: var(--tracking-tighter);
     color: var(--foreground);
-    margin-top: 56px;
   }
-  .detail .post-content h2:first-child { margin-top: 0; }
 
-  /* ── Fork note: "FORK of owner/repo ↗" in the rail card ── */
+  .pj-desc {
+    margin: 0 0 var(--space-4);
+    font-size: var(--text-sm);
+    line-height: var(--leading-normal);
+    color: var(--text-2);
+  }
+
+  .pj-facts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+    margin: var(--space-4) 0 0;
+    padding-top: var(--space-4);
+    border-top: var(--border-width) dashed var(--border-2);
+  }
+
+  .pj-facts dt {
+    font-family: var(--font-code);
+    font-size: var(--text-2xs);
+    letter-spacing: var(--tracking-wider);
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 2px;
+  }
+
+  .pj-facts dd {
+    margin: 0;
+    font-family: var(--font-code);
+    font-size: var(--text-xs);
+    color: var(--foreground);
+  }
+
   .fork-note {
     display: flex;
     align-items: center;
     gap: 8px;
     flex-wrap: wrap;
-    margin: 16px 0 0;
+    margin: var(--space-3) 0 0;
     font-family: var(--font-code);
     font-size: var(--text-2xs);
     color: var(--text-2);
@@ -93,79 +137,99 @@ layout: notes
     color: var(--rust);
   }
 
-  .fork-note a {
-    color: var(--foreground);
-    text-decoration: underline;
-    text-underline-offset: 2px;
+  .pj-main {
+    min-width: 0;
+    padding: var(--space-6);
+    background: var(--card);
+    border: var(--border-width) solid var(--border);
+    border-radius: var(--radius-lg);
   }
 
-  .fork-note a:hover { color: var(--rust); }
+  .project-hero-image {
+    width: 100%;
+    aspect-ratio: 16 / 7;
+    margin: 0 0 var(--space-5);
+    border-radius: var(--radius-md);
+    border: var(--border-width) solid var(--border);
+    overflow: hidden;
+    background: var(--surface);
+  }
+  .project-hero-image img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+  .pj-main .post-content { font-size: var(--text-base); line-height: var(--leading-relaxed); max-width: 65ch; }
+  .pj-main .post-content h2 {
+    margin-top: var(--space-6);
+    padding-top: var(--space-5);
+    border-top: var(--border-width) dashed var(--border-2);
+    font-size: var(--text-xl);
+    letter-spacing: var(--tracking-tight);
+    color: var(--foreground);
+  }
+  .pj-main .post-content h2:first-child {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
 </style>
 
-<div class="detail">
-  <article class="detail-main">
-    {% include crumbs.html parent_label="Projects" parent_url="/projects/" %}
-
-    <h1 class="post-title">{{ page.title }}</h1>
-
-    {% if page.description %}
-    <div class="project-summary">
-      <span class="project-summary-label">Summary</span>
-      <p>{{ page.description }}</p>
-    </div>
-    {% endif %}
-
-    {% if page.image %}
-    <div class="project-hero-image"><img src="{{ page.image | relative_url }}" alt="{{ page.image_alt | default: page.title }}"></div>
-    {% endif %}
-
-    <div class="post-content">
-      {{ content }}
-    </div>
-  </article>
-
-  <aside class="detail-rail" aria-label="Project details">
-    <div class="detail-card">
-      <div class="detail-card-top">
-        <div class="detail-card-head">
-          <span class="detail-icon" aria-hidden="true">{% if page.icon %}<img src="{{ page.icon | relative_url }}" alt="">{% else %}{{ initials }}{% endif %}</span>
-          <h2 class="detail-card-title">{{ page.title }}</h2>
+<div class="pj-layout">
+  <aside class="pj-rail" aria-label="Project details">
+    <div class="pj-card">
+      <div class="pj-card-top">
+        <div class="pj-crumbs">
+          <a href="/projects/">Projects</a>
+          <span aria-hidden="true">›</span>
+          <span>{{ page.title }}</span>
         </div>
-        {% if page.tags and page.tags.size > 0 %}
-        <div class="tag-row">
-          {% for tag in page.tags %}<a class="tag" href="/tags/{{ tag | slugify }}/"><b>#</b>{{ tag }}</a>{% endfor %}
-        </div>
-        {% endif %}
-        {% if page.fork_of %}
-        <p class="fork-note"><span class="fork-badge">fork</span><span>of <a href="{{ page.fork_of.url }}" target="_blank" rel="noopener noreferrer">{{ page.fork_of.name }}<span class="sr-only"> (opens in new tab)</span> <span aria-hidden="true">↗</span></a></span></p>
+        {% if page.status %}
+        <span class="pj-badge">{{ page.status }}</span>
         {% endif %}
       </div>
 
-      {% if page.status or page.timeframe %}
-      <dl class="detail-facts">
-        {% if page.status %}<div class="detail-row"><dt>Status</dt><dd><span class="detail-status" data-status="{{ page.status | downcase }}">{{ page.status }}</span></dd></div>{% endif %}
-        {% if page.timeframe %}<div class="detail-row"><dt>Timeframe</dt><dd>{{ page.timeframe }}</dd></div>{% endif %}
-      </dl>
+      <h1 class="pj-title">{{ page.title }}</h1>
+
+      {% if page.description %}
+      <p class="pj-desc">{{ page.description }}</p>
       {% endif %}
 
-      {% capture other_links %}
-        {%- if repo_url -%}
-        <li><a class="detail-row detail-row-repo" href="{{ repo_url }}" target="_blank" rel="noopener noreferrer"><span class="detail-row-label">repository<span class="sr-only"> (opens in new tab)</span></span><span class="detail-row-arrow" aria-hidden="true">↗</span></a></li>
+      {% if page.tags and page.tags.size > 0 %}
+      <div class="tag-row">
+        {% for tag in page.tags %}<a class="tag" href="/tags/{{ tag | slugify }}/"><b>#</b>{{ tag }}</a>{% endfor %}
+      </div>
+      {% endif %}
+
+      {% if page.fork_of %}
+      <p class="fork-note"><span class="fork-badge">fork</span><span>of <a href="{{ page.fork_of.url }}" target="_blank" rel="noopener noreferrer">{{ page.fork_of.name }}<span class="sr-only"> (opens in new tab)</span> <span aria-hidden="true">↗</span></a></span></p>
+      {% endif %}
+
+      {% if page.status or page.timeframe %}
+      <dl class="pj-facts">
+        {% if page.status %}<div><dt>Status</dt><dd>{{ page.status }}</dd></div>{% endif %}
+        {% if page.timeframe %}<div><dt>Timeframe</dt><dd>{{ page.timeframe }}</dd></div>{% endif %}
+      </dl>
+      {% endif %}
+    </div>
+
+    {% capture other_links %}
+      {%- if repo_url -%}
+      <li><a class="detail-row detail-row-repo" href="{{ repo_url }}" target="_blank" rel="noopener noreferrer"><span class="detail-row-label">repository<span class="sr-only"> (opens in new tab)</span></span><span class="detail-row-arrow" aria-hidden="true">↗</span></a></li>
+      {%- endif -%}
+      {%- for link in page.links -%}
+        {%- if link.url == repo_url -%}{%- continue -%}{%- endif -%}
+        {%- if link.internal -%}
+        <li><a class="detail-row" href="{{ link.url | relative_url }}"><span class="detail-row-label">{{ link.label }}</span><span class="detail-row-arrow" aria-hidden="true">→</span></a></li>
+        {%- else -%}
+        <li><a class="detail-row" href="{{ link.url }}" target="_blank" rel="noopener noreferrer"><span class="detail-row-label">{{ link.label }}<span class="sr-only"> (opens in new tab)</span></span><span class="detail-row-arrow" aria-hidden="true">↗</span></a></li>
         {%- endif -%}
-        {%- for link in page.links -%}
-          {%- if link.url == repo_url -%}{%- continue -%}{%- endif -%}
-          {%- if link.internal -%}
-          <li><a class="detail-row" href="{{ link.url | relative_url }}"><span class="detail-row-label">{{ link.label }}</span><span class="detail-row-arrow" aria-hidden="true">→</span></a></li>
-          {%- else -%}
-          <li><a class="detail-row" href="{{ link.url }}" target="_blank" rel="noopener noreferrer"><span class="detail-row-label">{{ link.label }}<span class="sr-only"> (opens in new tab)</span></span><span class="detail-row-arrow" aria-hidden="true">↗</span></a></li>
-          {%- endif -%}
-        {%- endfor -%}
-      {% endcapture %}
-      {% assign other_links = other_links | strip %}
+      {%- endfor -%}
+    {% endcapture %}
+    {% assign other_links = other_links | strip %}
+
+    {% if other_links != '' or repo_url %}
+    <div class="pj-card" style="padding: 0; overflow: hidden;">
       {% if other_links != '' %}
       <ul class="detail-links">{{ other_links }}</ul>
       {% endif %}
-
       {% if repo_url %}
       <div class="detail-copy-wrap">
         <div class="detail-copy">
@@ -177,6 +241,7 @@ layout: notes
       </div>
       {% endif %}
     </div>
+    {% endif %}
 
     {% if page.toc != false %}
     <nav class="post-toc" aria-label="Contents">
@@ -185,6 +250,16 @@ layout: notes
     </nav>
     {% endif %}
   </aside>
+
+  <article class="pj-main">
+    {% if page.image %}
+    <div class="project-hero-image"><img src="{{ page.image | relative_url }}" alt="{{ page.image_alt | default: page.title }}"></div>
+    {% endif %}
+
+    <div class="post-content">
+      {{ content }}
+    </div>
+  </article>
 </div>
 
 {% include page-scripts.html %}
