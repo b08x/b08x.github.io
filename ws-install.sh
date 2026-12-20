@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # =============================================================================
-# ws-install.sh - Fresh Fedora Workstation Bootstrap Initializer
+# ws-install.sh - Fedora / AlmaLinux Workstation Bootstrap Initializer
 #
 # Enables b08x/syncopated copr repo, installs yadm, prompts for dotfiles repo,
-# clones dotfiles with yadm, checks and installs system updates, and handoffs
+# clones dotfiles with yadm, optionally installs updates, and handoffs
 # to yadm bootstrap.
 #
 # Supports:
@@ -26,6 +26,16 @@ if [ -z "${BASH_VERSION:-}" ]; then
 fi
 
 set -euo pipefail
+
+# Standalone defaults. No checkout exists yet when piped into bash.
+default_dots_repo="https://github.com/b08x/dots.git"
+copr_name=${SYNCOPATED_COPR:-b08x/syncopated}
+copr_base=https://copr.fedorainfracloud.org/coprs
+prerequisites=(yadm uv zsh)
+alma_packages=(dnf-plugins-core epel-release)
+repo_dir=${XDG_DATA_HOME:-$HOME/.local/share}/yadm/repo.git
+# local.yml upgrades DNF systems during convergence.
+installer_updates=${SYNCOPATED_INSTALLER_UPDATES:-0}
 
 # -----------------------------------------------------------------------------
 # Color & Styling Helpers
@@ -64,11 +74,11 @@ prompt_read() {
     return 0
   fi
 
-  if [ -c /dev/tty ]; then
+  if [ -t 2 ] && ( : 2>/dev/null </dev/tty ); then
     printf "%b%s%b [%s]: " "$C_BOLD" "$prompt_msg" "$C_RESET" "$default_val" > /dev/tty
     read -r response < /dev/tty || true
   elif [ -t 0 ]; then
-    printf "%b%s%b [%s]: " "$C_BOLD" "$prompt_msg" "$C_RESET" "$default_val"
+    printf "%b%s%b [%s]: " "$C_BOLD" "$prompt_msg" "$C_RESET" "$default_val" >&2
     read -r response || true
   fi
 
@@ -90,7 +100,7 @@ prompt_confirm() {
   local hint="[Y/n]"
   [ "$default_choice" = "N" ] && hint="[y/N]"
 
-  if [ -c /dev/tty ]; then
+  if [ -t 2 ] && ( : 2>/dev/null </dev/tty ); then
     printf "%b%s%b %s " "$C_BOLD" "$prompt_msg" "$C_RESET" "$hint" > /dev/tty
     read -r response < /dev/tty || true
   elif [ -t 0 ]; then
@@ -111,7 +121,7 @@ prompt_confirm() {
 # Main Setup Routine
 # -----------------------------------------------------------------------------
 main() {
-  info "Starting Fedora workstation installation bootstrap..."
+  info "Starting Fedora / AlmaLinux workstation installation bootstrap..."
 
   # 1. OS Verification
   local os_release_file="${SYNCOPATED_OS_RELEASE:-/etc/os-release}"
@@ -123,8 +133,8 @@ main() {
     exit 1
   fi
 
-  if [ "${ID:-}" != "fedora" ] && [[ "${ID_LIKE:-}" != *"fedora"* ]]; then
-    err "This installer is intended for Fedora variants (detected ID=${ID:-unknown})."
+  if [ "${ID:-}" != "fedora" ] && [ "${ID:-}" != "almalinux" ] && [[ "${ID_LIKE:-}" != *"fedora"* ]]; then
+    err "This installer is intended for Fedora variants and AlmaLinux (detected ID=${ID:-unknown})."
     exit 1
   fi
 
@@ -134,7 +144,7 @@ main() {
     is_ostree=1
     info "Detected Fedora Atomic / rpm-ostree variant (${VARIANT:-unknown})"
   else
-    info "Detected Fedora package-managed variant (${VARIANT:-Workstation})"
+    info "Detected ${ID} package-managed variant (${VARIANT:-Workstation})"
   fi
 
   # 3. Privilege Escalation Setup
@@ -155,10 +165,10 @@ main() {
   fi
 
   # 4. Enable Copr Repository & Install Bootstrap Prerequisites
-  local copr_name="b08x/syncopated"
+  local dnf_cmd=dnf
   local package
   local -a missing_packages=()
-  for package in yadm uv zsh; do
+  for package in "${prerequisites[@]}"; do
     if ! command -v "$package" >/dev/null 2>&1; then
       missing_packages+=("$package")
     fi
@@ -168,9 +178,10 @@ main() {
     if [ -z "$fedora_ver" ] && command -v rpm >/dev/null 2>&1; then
       fedora_ver="$(rpm -E %fedora 2>/dev/null || echo "")"
     fi
-    fedora_ver="${fedora_ver:-41}"
-    local repo_url="https://copr.fedorainfracloud.org/coprs/${copr_name}/repo/fedora-${fedora_ver}/b08x-syncopated-fedora-${fedora_ver}.repo"
-    local repo_dest="/etc/yum.repos.d/_copr:copr.fedorainfracloud.org:b08x:syncopated.repo"
+    [[ $fedora_ver =~ ^[0-9]+$ ]] || { err "Cannot determine Fedora release"; return 1; }
+    local slug=${copr_name/\//-}
+    local repo_url="${copr_base}/${copr_name}/repo/fedora-${fedora_ver}/${slug}-fedora-${fedora_ver}.repo"
+    local repo_dest="/etc/yum.repos.d/_copr:copr.fedorainfracloud.org:${copr_name/\//:}.repo"
 
     info "Configuring ${copr_name} Copr repo for rpm-ostree..."
     $sudo_cmd curl -fsSL "$repo_url" -o "$repo_dest"
@@ -185,110 +196,67 @@ main() {
       fi
     fi
   else
-    local dnf_cmd="dnf"
     if command -v dnf5 >/dev/null 2>&1; then
       dnf_cmd="dnf5"
     fi
 
-    info "Enabling ${copr_name} Copr repo via $dnf_cmd..."
-    if ! $sudo_cmd "$dnf_cmd" copr enable -y "$copr_name"; then
-      warn "copr plugin unavailable; attempting to install dnf-plugins-core..."
-      $sudo_cmd "$dnf_cmd" install -y dnf-plugins-core || true
-      $sudo_cmd "$dnf_cmd" copr enable -y "$copr_name"
+    if [[ $ID == almalinux ]]; then
+      if ! rpm -q "${alma_packages[@]}" >/dev/null 2>&1; then
+        $sudo_cmd "$dnf_cmd" install -y "${alma_packages[@]}"
+      fi
+      $sudo_cmd "$dnf_cmd" config-manager --set-enabled crb
     fi
-    ok "Copr repo enabled"
 
     if (( ${#missing_packages[@]} )); then
+      info "Enabling ${copr_name} Copr repo via $dnf_cmd..."
+      if ! $sudo_cmd "$dnf_cmd" copr enable -y "$copr_name"; then
+        warn "copr plugin unavailable; attempting to install dnf-plugins-core..."
+        $sudo_cmd "$dnf_cmd" install -y dnf-plugins-core || true
+        $sudo_cmd "$dnf_cmd" copr enable -y "$copr_name"
+      fi
+      ok "Copr repo enabled"
+
       info "Installing ${missing_packages[*]} via $dnf_cmd..."
       $sudo_cmd "$dnf_cmd" install -y "${missing_packages[@]}"
     fi
   fi
 
   # 5. Prompt for Dotfiles Repository & Clone
-  local default_dots_repo="https://github.com/b08x/dots.git"
-  local target_dots_repo
-  target_dots_repo=$(prompt_read "Enter dotfiles git repository URL" "$default_dots_repo")
-
-  if [ -d "$HOME/.local/share/yadm/repo.git" ]; then
-    warn "Yadm dotfiles repo already initialized in $HOME/.local/share/yadm/repo.git. Skipping clone."
+  if [[ -d $repo_dir ]]; then
+    warn "Yadm dotfiles repo already initialized in $repo_dir. Skipping clone."
   else
+    local target_dots_repo
+    target_dots_repo=$(prompt_read "Enter dotfiles git repository URL" "$default_dots_repo")
     info "Cloning dotfiles repository from $target_dots_repo..."
     yadm clone --no-bootstrap "$target_dots_repo"
     ok "Dotfiles cloned successfully"
   fi
 
-  # 6. Check for System Updates
-  local updates_available=0
-  if [ "$is_ostree" -eq 1 ]; then
-    info "Checking for rpm-ostree system updates..."
-    if rpm-ostree upgrade --check 2>&1 | grep -qE "AvailableUpdate|upgrade available"; then
-      updates_available=1
-    fi
-
-    if [ "$updates_available" -eq 1 ]; then
-      info "Updates found. Staging rpm-ostree upgrade..."
+  # 6. Atomic upgrades are staged separately from DNF convergence.
+  local updates_available=0 check_rc=0
+  if (( is_ostree )); then
+    if rpm-ostree upgrade --check 2>&1 | grep -E "^AvailableUpdate|^[Uu]pgrade available" >/dev/null; then
       $sudo_cmd rpm-ostree upgrade
-      ok "System upgrade staged successfully."
-      echo
-      if prompt_confirm "Updates were staged. A system reboot is required. Reboot now?" "Y"; then
-        info "Rebooting system... Run 'yadm bootstrap' after logging back in."
-        $sudo_cmd systemctl reboot || $sudo_cmd reboot || true
-        exit 0
-      else
-        warn "Reboot postponed. Please reboot your machine before long, then run 'yadm bootstrap'."
-        if prompt_confirm "Would you like to execute 'yadm bootstrap' now anyway?" "N"; then
-          yadm bootstrap
-        fi
-      fi
-    else
-      ok "No system updates available."
-      echo
-      if prompt_confirm "Would you like to execute 'yadm bootstrap' now?" "Y"; then
-        yadm bootstrap
-      else
-        info "Bootstrap deferred. You can execute 'yadm bootstrap' at any time."
-      fi
-    fi
-  else
-    local dnf_cmd="dnf"
-    if command -v dnf5 >/dev/null 2>&1; then
-      dnf_cmd="dnf5"
-    fi
-
-    info "Checking for package updates via $dnf_cmd..."
-    set +e
-    $sudo_cmd "$dnf_cmd" check-update >/dev/null 2>&1
-    local check_rc=$?
-    set -e
-
-    if [ "$check_rc" -eq 100 ]; then
       updates_available=1
     fi
+  elif [[ $installer_updates == 1 ]]; then
+    $sudo_cmd "$dnf_cmd" check-update >/dev/null || check_rc=$?
+    case $check_rc in
+      0) ;;
+      100) $sudo_cmd "$dnf_cmd" update -y; updates_available=1 ;;
+      *) err "Update check failed ($check_rc)"; return 1 ;;
+    esac
+  fi
 
-    if [ "$updates_available" -eq 1 ]; then
-      info "Updates available. Installing updates via $dnf_cmd update -y..."
-      $sudo_cmd "$dnf_cmd" update -y
-      ok "System updates installed."
-      echo
-      if prompt_confirm "System updates were installed. Reboot now?" "Y"; then
-        info "Rebooting system... Run 'yadm bootstrap' after logging back in."
-        $sudo_cmd systemctl reboot || $sudo_cmd reboot || true
-        exit 0
-      else
-        warn "Reboot postponed. Please reboot your machine before long, then run 'yadm bootstrap'."
-        if prompt_confirm "Would you like to execute 'yadm bootstrap' now anyway?" "N"; then
-          yadm bootstrap
-        fi
-      fi
-    else
-      ok "No system updates available."
-      echo
-      if prompt_confirm "Would you like to execute 'yadm bootstrap' now?" "Y"; then
-        yadm bootstrap
-      else
-        info "Bootstrap deferred. You can execute 'yadm bootstrap' at any time."
-      fi
+  if (( updates_available )); then
+    info "Run 'yadm bootstrap' after reboot."
+    if prompt_confirm "Updates installed or staged. Reboot now?" "N"; then
+      $sudo_cmd systemctl reboot || $sudo_cmd reboot
     fi
+  elif prompt_confirm "Would you like to execute 'yadm bootstrap' now?" "Y"; then
+    yadm bootstrap
+  else
+    info "Bootstrap deferred. Run 'yadm bootstrap' when ready."
   fi
 }
 
